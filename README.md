@@ -1,1 +1,30 @@
-# distributed-system
+# EV Edge–Fog Charging Lab
+
+Elektrikli araç şarj koordinasyonunu 30 kW istasyon bütçesi altında inceleyen dağıtık sistem laboratuvarı.
+
+## Faz 1 kurulumu
+
+Docker Engine, Docker Compose, OpenSSL ve Python 3.12 gerekir.
+
+```sh
+sh scripts/bootstrap-env.sh
+docker compose config --quiet
+docker compose up -d --wait
+docker compose ps
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python -m unittest discover -s tests -v
+docker compose down
+```
+
+`down` volume’ları korur. SQL başlangıç betiği yeni bir PostgreSQL volume’u ilk defa hazırlanırken uygulanır. Sonraki şema değişiklikleri sürümlü migration ile yönetilir.
+
+- [Mimari, servis sözleşmeleri ve yol haritası](docs/architecture.md)
+- [Dallar, kontroller ve main’e birleştirme](docs/ci-cd.md)
+
+## Assumptions
+
+- Faz 1 altyapı servisleri, şema ve MQTT sözleşmelerini kurar. EV, Edge, Fog, PLC ve UI sonraki fazlarda gelir.
+- Docker subnet’leri çakışmaları azaltmak için otomatik seçilir. IoT ağı tanımlıdır ve ilk üye servisleri Faz 2’de eklenir.
+- Faz 1 servislere host portu açmaz. Local MQTT bağlantıları için TLS’siz ve parolalı iletişim kullanır. Parolalar yerel `.env` dosyasında üretilir.
+- Payload’lar saat dilimi içeren ISO 8601 zamanları ve UUID kullanır. Decimal güç alanları JSON sayı dizgesi olarak yazılır. SOC ve SOH birimi yüzdedir. Henüz eğitim veya gerçek veri replay’i çalışmaz.
