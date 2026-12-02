@@ -7,3 +7,7 @@ CI her çalıştırma için yalnızca runner loopback’inde bir SonarQube Commu
 Community Build yerel PR decoration ve çoklu dal analizi sunmaz. Her run boş bir SonarQube veritabanında PR’ın head commit’ini tek proje olarak tarar. Bu nedenle şu an gate tüm taranan kaynaklar üzerinde hesaplanır. Kalıcı geçmiş ve New Code karşılaştırması için sonraki fazda hedef dal analizi veya desteklenen bir edition ile PR analizi gerekir. Şimdilik tek proje Python paketlerini kapsar. Frontend analiz kapsamı ve LCOV frontend eklendiğinde yapılandırılır.
 
 GitHub ruleset içinde `sonar-quality-gate` required check seçilir. Diğer iki Faz 1 kontrolü `mqtt-contracts` ve `compose-smoke`. PR’nın güncel olması ve konuşmaların çözülmesi de istenir. Merge işini ayarlarken ilk olarak PR üzerinde kontrollerin adlarını doğrula.
+
+## Uygulama kapsamı
+
+Sonar kaynak kapsamı `packages`, `apps` ve `frontend/src` dizinlerini içerir. Kapsam raporu uygulama servislerini de ölçer. GitHub işi frontend derlemesi ve Compose izolasyon kontrolü tamamlandıktan sonra SonarQube sonucunu bekler. Kapsam genişletildiğinde mevcut testler yüzde 80 eşiğinin altında kalabilir. Eşik, daha önce Faz 1 için yeşil olan bir koşuda olduğu gibi aynen uygulanır ve eksik kapsam geliştirme işi olarak takip edilir.

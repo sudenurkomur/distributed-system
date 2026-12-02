@@ -1,8 +1,8 @@
-name: Phase 1
+name: Platform checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "feat/**", "test/**", "chore/**"]
   push:
     branches: [main]
 
@@ -17,7 +17,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install -r requirements-dev.txt -r requirements-training.txt
+      - run: python -m pip install -r requirements-dev.txt -r requirements-training.txt -r requirements-api.txt
+      - run: python -m compileall -q apps packages
       - run: python -m unittest discover -s tests -v
   compose-smoke:
     runs-on: ubuntu-latest
@@ -32,7 +33,7 @@ jobs:
         run: docker compose down --volumes
   sonar-quality-gate:
     runs-on: ubuntu-latest
-    needs: mqtt-contracts
+    needs: [mqtt-contracts, frontend-build, exposure-policy]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -42,9 +43,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install -r requirements-dev.txt -r requirements-training.txt
+      - run: python -m pip install -r requirements-dev.txt -r requirements-training.txt -r requirements-api.txt
       - run: |
-          python -m coverage run --source=packages -m unittest discover -s tests -v
+          python -m coverage run -m unittest discover -s tests -v
           python -m coverage xml
       - name: Start isolated SonarQube
         run: |
@@ -60,9 +61,9 @@ jobs:
           export SONAR_TOKEN="$token"
           docker run --rm --network host --user "$(id -u):$(id -g)" \
             -e SONAR_TOKEN -e SONAR_HOST_URL=http://127.0.0.1:9000 \
-            -e SONAR_SCANNER_SKIP_JRE_PROVISIONING=true \
+            -e SONAR_USER_HOME=/tmp/sonar -e SONAR_SCANNER_SKIP_JRE_PROVISIONING=true \
             -v "$PWD:/usr/src" sonarsource/sonar-scanner-cli:11 \
-            "-Dsonar.scm.revision=$(git rev-parse HEAD)"
+            -Dsonar.working.directory=/usr/src/.scannerwork "-Dsonar.scm.revision=$(git rev-parse HEAD)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -74,3 +75,24 @@ jobs:
         run: docker compose -f docker-compose.sonar.yml logs --tail=120
       - if: always()
         run: docker compose -f docker-compose.sonar.yml down --volumes
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+  exposure-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh scripts/bootstrap-env.sh
+      - run: sh scripts/security/check-exposure.sh
