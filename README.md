@@ -61,3 +61,9 @@ docker compose --profile dashboard --profile observability up -d --build
 ```
 
 Prometheus `http://localhost:9090` üzerinden API metriklerini toplar. Grafana `http://localhost:3000/d/ev-lab` adresinde provision edilen istasyon ve batarya grafiklerini gösterir. İlk Grafana oturumunda kullanıcı adı `admin` ve başlangıçta belirlenen parola kullanılır.
+
+## Ağ ve toparlanma deneyleri
+
+`docker compose exec -T fog-coordinator python -m apps.mqtt_probe --count 100` yerel broker üzerinden ölçülen RTT için p50/p95/p99 ve zaman aşımı oranını verir. Zaman aşımı oranı uygulama katmanına aittir.
+
+`sh scripts/experiments/fog-outage.sh distributed-system` aynı Compose projesinde Fog’u durdurur, PLC gücünün sıfıra düştüğünü kontrol eder ve ardından Fog’u başlatıp gücün geri geldiğini doğrular. Deney sırasında çalışan simülasyonda kısa bir kesinti olur.
