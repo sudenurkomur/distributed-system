@@ -9,10 +9,66 @@ function Dashboard() {
   const [token, setToken] = useState('');
   const [status, setStatus] = useState('Bağlantı bekleniyor');
   const [state, setState] = useState(null);
+  const [role, setRole] = useState('viewer');
+  const [account, setAccount] = useState({username: '', password: ''});
+  const [selected, setSelected] = useState(null);
+  const [history, setHistory] = useState(null);
+  const [experiment, setExperiment] = useState('');
+  const [view, setView] = useState('station');
+
+  async function login(event) {
+    event.preventDefault();
+    try {
+      const response = await fetch('/api/v1/login', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(account),
+      });
+      if (!response.ok) {
+        setStatus(response.status === 429 ? 'Bir dakika sonra tekrar dene' : 'Kullanıcı adı veya parola geçersiz');
+        return;
+      }
+      const session = await response.json();
+      setRole(session.role);
+      setToken(session.access_token);
+      setAccount({username: '', password: ''});
+    } catch {
+      setStatus('Giriş servisine ulaşılamadı');
+    }
+  }
+
+  async function loadDevice(id) {
+    setSelected(id);
+    setHistory(null);
+    try {
+      const response = await fetch(`/api/v1/devices/${id}/telemetry?limit=10`, {
+        headers: {Authorization: `Bearer ${token}`},
+      });
+      if (!response.ok) throw Error('request failed');
+      setHistory(await response.json());
+    } catch {
+      setHistory([]);
+    }
+  }
+
+  async function runBaseline() {
+    setExperiment('Ölçülüyor…');
+    try {
+      const response = await fetch('/api/v1/experiments/baseline/start', {
+        method: 'POST',
+        headers: {Authorization: `Bearer ${token}`},
+      });
+      if (!response.ok) throw Error('request failed');
+      const result = await response.json();
+      setExperiment(`Veritabanı RTT: ${result.samples_ms.map(value => format(value, 'ms')).join(' · ')}`);
+    } catch {
+      setExperiment('Ölçüm tamamlanamadı');
+    }
+  }
 
   useEffect(() => {
     if (!token) return;
-    let socket, timer, active = true;
+    let socket, timer, active = true, wait = 1000;
     const connect = () => {
       if (!active) return;
       setStatus('Bağlanıyor');
@@ -26,6 +82,7 @@ function Dashboard() {
           return;
         }
         setState(result);
+        wait = 1000;
         setStatus('Canlı');
       };
       socket.onclose = ({code}) => {
@@ -36,7 +93,8 @@ function Dashboard() {
           setToken('');
         } else {
           setStatus('Bağlantı kesildi');
-          timer = setTimeout(connect, 2500);
+          timer = setTimeout(connect, wait);
+          wait = Math.min(15000, wait * 2);
         }
       };
     };
@@ -51,10 +109,29 @@ function Dashboard() {
   const devices = state?.devices ?? [];
   return <main>
     <header><div><p className="eyebrow">Dağıtık Sistem Laboratuvarı</p><h1>EV Şarj İstasyonu</h1></div><p className="status" role="status">{status}</p></header>
-    {!token ? <form onSubmit={event => {event.preventDefault(); setToken(credential.trim()); setCredential('');}}>
-      <label htmlFor="credential">Panel erişim anahtarı</label>
-      <div className="form-row"><input id="credential" value={credential} required type="password" onChange={event => setCredential(event.target.value)} /><button>Bağlan</button></div>
-    </form> : <>
+    <nav aria-label="Proje ekranları">
+      <button type="button" aria-pressed={view === 'station'} onClick={() => setView('station')}>İstasyon</button>
+      <a href="/grafana" target="_blank" rel="noreferrer">Grafana</a>
+      {token && ['admin', 'operator'].includes(role) && <button aria-pressed={view === 'experiments'} onClick={() => setView('experiments')}>Deneyler</button>}
+      {token && <button type="button" onClick={() => {setToken(''); setState(null); setRole('viewer'); setView('station'); setStatus('Bağlantı bekleniyor');}}>Oturumu kapat</button>}
+    </nav>
+    {!token ? <div className="login-options">
+      <form onSubmit={event => {event.preventDefault(); setRole('viewer'); setToken(credential.trim()); setCredential('');}}>
+        <label htmlFor="credential">Panel erişim anahtarı</label>
+        <div className="form-row"><input id="credential" value={credential} required type="password" onChange={event => setCredential(event.target.value)} /><button>Bağlan</button></div>
+      </form>
+      <form onSubmit={login}>
+        <label htmlFor="username">Kullanıcı adı</label>
+        <input id="username" autoComplete="username" required value={account.username} onChange={event => setAccount({...account, username: event.target.value})} />
+        <label htmlFor="password">Parola</label>
+        <input id="password" autoComplete="current-password" required type="password" value={account.password} onChange={event => setAccount({...account, password: event.target.value})} />
+        <button>Giriş yap</button>
+      </form>
+    </div> : view === 'experiments' ? <section>
+      <h2>Veritabanı bağlantı ölçümü</h2>
+      <button onClick={runBaseline}>Ölçümü başlat</button>
+      <p aria-live="polite">{experiment}</p>
+    </section> : <>
       <section className="summary" aria-label="İstasyon özeti">
         <div><span>Aktif tahsis</span><strong>{format(state?.station.current_kw, 'kW')}</strong></div>
         <div><span>İstasyon limiti</span><strong>{format(state?.station.capacity_kw, 'kW')}</strong></div>
@@ -63,9 +140,16 @@ function Dashboard() {
       <section><h2>Araç telemetrisi</h2>
         <div className="table"><table>
           <thead><tr>{['Araç', 'Durum', 'SOC', 'SOH', 'Sıcaklık', 'Tahsis', 'Kaynak'].map(label => <th key={label}>{label}</th>)}</tr></thead>
-          <tbody>{devices.map(device => <tr key={device.device_id}><th scope="row">{device.device_id}</th><td>{device.status}</td><td>{format(device.soc_percent, '%')}</td><td>{format(device.soh_percent, '%')}</td><td>{format(device.temperature_c, '°C')}</td><td>{format(device.allocated_power_kw, 'kW')}</td><td>{device.data_source}</td></tr>)}</tbody>
+          <tbody>{devices.map(device => <tr key={device.device_id}><th scope="row"><button className="device-link" onClick={() => loadDevice(device.device_id)}>{device.device_id}</button></th><td>{device.status}</td><td>{format(device.soc_percent, '%')}</td><td>{format(device.soh_percent, '%')}</td><td>{format(device.temperature_c, '°C')}</td><td>{format(device.allocated_power_kw, 'kW')}</td><td>{device.data_source}</td></tr>)}</tbody>
         </table></div>
       </section>
+      {selected && <section className="details">
+        <h2>{selected} geçmişi</h2>
+        {history === null ? <p>Yükleniyor…</p> : history.length === 0 ? <p>Kayıt bulunamadı.</p> : <div className="table"><table>
+          <thead><tr><th>Zaman</th><th>Voltaj</th><th>Akım</th><th>Sıcaklık</th></tr></thead>
+          <tbody>{history.map(row => <tr key={row.time}><td>{new Date(row.time).toLocaleTimeString('tr-TR')}</td><td>{format(row.voltage_v,'V')}</td><td>{format(row.current_a,'A')}</td><td>{format(row.temperature_c,'°C')}</td></tr>)}</tbody>
+        </table></div>}
+      </section>}
     </>}
   </main>;
 }

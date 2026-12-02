@@ -2,10 +2,10 @@
   "uid": "ev-lab",
   "title": "EV Şarj Laboratuvarı",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "5s",
   "time": {
-    "from": "now-15m",
+    "from": "now-5m",
     "to": "now"
   },
   "panels": [
@@ -27,7 +27,12 @@
         {
           "expr": "station_allocated_power_kw",
           "refId": "A",
-          "legendFormat": "{{device_id}}"
+          "legendFormat": "Aktif tahsis"
+        },
+        {
+          "expr": "station_capacity_kw",
+          "refId": "B",
+          "legendFormat": "30 kW limit"
         }
       ],
       "fieldConfig": {
@@ -39,7 +44,7 @@
     },
     {
       "id": 2,
-      "title": "İstasyon limiti",
+      "title": "Çevrimiçi araç sayısı",
       "type": "timeseries",
       "gridPos": {
         "h": 8,
@@ -53,14 +58,14 @@
       },
       "targets": [
         {
-          "expr": "station_capacity_kw",
+          "expr": "sum(ev_online)",
           "refId": "A",
-          "legendFormat": "{{device_id}}"
+          "legendFormat": "Çevrimiçi EV"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "kwatt"
+          "unit": "short"
         },
         "overrides": []
       }
@@ -117,6 +122,62 @@
       "fieldConfig": {
         "defaults": {
           "unit": "celsius"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Batarya doluluğu (SOC)",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ev-prometheus"
+      },
+      "targets": [
+        {
+          "expr": "ev_soc_percent",
+          "refId": "A",
+          "legendFormat": "{{device_id}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Araç başına güç tahsisi",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ev-prometheus"
+      },
+      "targets": [
+        {
+          "expr": "ev_allocated_power_kw",
+          "refId": "A",
+          "legendFormat": "{{device_id}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatt"
         },
         "overrides": []
       }

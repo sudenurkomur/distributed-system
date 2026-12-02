@@ -2,34 +2,93 @@
 
 import asyncio
 import json
+from datetime import datetime, timezone
+from collections import deque
 import os
 from pathlib import Path
-from secrets import compare_digest
 from threading import Lock
 from time import monotonic
+from uuid import UUID, uuid4
 
-from fastapi import FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
+from pydantic import BaseModel, Field
 from fastapi.encoders import jsonable_encoder
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import Response
+from fastapi.responses import RedirectResponse, Response
 from prometheus_client import CollectorRegistry, Gauge, generate_latest
 import psycopg
 from psycopg.rows import dict_row
 
+from apps.auth import Role, authenticate, credential_role
+
 app = FastAPI(title="EV Edge Fog Lab")
 DATABASE_UNAVAILABLE = "Database unavailable"
+INVALID_CREDENTIAL = "Invalid dashboard credential"
+login_window = deque()
+login_lock = Lock()
 
 
-def authorized(value):
-    expected = os.environ.get("DASHBOARD_TOKEN", "")
-    return len(expected) >= 32 and compare_digest(value.encode(), expected.encode())
+def allow_login(peer):
+    with login_lock:
+        now = monotonic()
+        while login_window and now - login_window[0][0] >= 60:
+            login_window.popleft()
+        if len(login_window) >= 60 or sum(address == peer for _, address in login_window) >= 8:
+            return False
+        login_window.append((now, peer))
+        return True
 
 
-def database():
+class Login(BaseModel):
+    username: str = Field(min_length=1, max_length=32)
+    password: str = Field(min_length=1, max_length=256)
+
+
+def viewer(authorization: str = Header(default="")):
+    scheme, separator, credential = authorization.partition(" ")
+    role = credential_role(credential) if separator and scheme.lower() == "bearer" else None
+    if role is None:
+        raise HTTPException(status_code=401, detail=INVALID_CREDENTIAL)
+    return role
+
+
+def operator(role: Role = Depends(viewer)):
+    if role not in (Role.ADMIN, Role.OPERATOR):
+        raise HTTPException(status_code=403, detail="Operator role required")
+    return role
+
+
+def admin(role: Role = Depends(viewer)):
+    if role != Role.ADMIN:
+        raise HTTPException(status_code=403, detail="Admin role required")
+    return role
+
+
+@app.post("/api/v1/login")
+def login(credentials: Login, request: Request):
+    peer = request.client.host if request.client else "local"
+    if not allow_login(peer):
+        raise HTTPException(status_code=429, detail="Try again later")
+    result = authenticate(credentials.username, credentials.password)
+    if result is None:
+        raise HTTPException(status_code=401, detail=INVALID_CREDENTIAL)
+    token, role = result
+    return {"access_token": token, "token_type": "bearer", "role": role}
+
+
+@app.get("/api/v1/session")
+def session(role: Role = Depends(viewer)):
+    return {"role": role}
+
+
+def database(read_only=True):
+    options = "-c statement_timeout=2000"
+    if read_only:
+        options += " -c default_transaction_read_only=on"
     return psycopg.connect(
         host="timescaledb", dbname="ev_lab", user="ev_lab",
         password=os.environ["POSTGRES_PASSWORD"], connect_timeout=2,
-        options="-c default_transaction_read_only=on -c statement_timeout=2000",
+        options=options,
         row_factory=dict_row,
     )
 
@@ -37,7 +96,8 @@ def database():
 def read_snapshot():
     with database() as conn:
         rows = conn.execute("""
-            SELECT d.device_id, d.status, d.data_source, d.last_seen_at,
+            SELECT d.device_id, CASE WHEN d.last_seen_at < now() - interval '10 seconds'
+                       THEN 'OFFLINE' ELSE d.status END AS status, d.data_source, d.last_seen_at,
                    t.soc_percent, t.soh_percent, t.temperature_c,
                    CASE WHEN a.valid_until > now() THEN a.allocated_power_kw ELSE 0 END AS allocated_power_kw,
                    a.valid_until
@@ -92,15 +152,124 @@ def ready():
     return {"status": "ready"}
 
 
-@app.get("/api/v1/snapshot")
-def dashboard_snapshot(authorization: str = Header(default="")):
-    scheme, separator, credential = authorization.partition(" ")
-    if scheme.lower() != "bearer" or not separator or not authorized(credential):
-        raise HTTPException(status_code=401, detail="Invalid dashboard token")
+@app.get("/api/v1/snapshot", dependencies=[Depends(viewer)])
+def dashboard_snapshot():
     try:
         return snapshot()
     except psycopg.Error as error:
         raise HTTPException(status_code=503, detail=DATABASE_UNAVAILABLE) from error
+
+
+@app.get("/api/v1/devices", dependencies=[Depends(viewer)])
+def devices():
+    return dashboard_snapshot()["devices"]
+
+
+@app.get("/api/v1/devices/{device_id}", dependencies=[Depends(viewer)])
+def device(device_id: str):
+    for record in devices():
+        if record["device_id"] == device_id:
+            return record
+    raise HTTPException(status_code=404, detail="Unknown EV")
+
+
+def query_rows(statement, params=()):
+    try:
+        with database() as conn:
+            return conn.execute(statement, params).fetchall()
+    except psycopg.Error as error:
+        raise HTTPException(status_code=503, detail=DATABASE_UNAVAILABLE) from error
+
+
+@app.get("/api/v1/devices/{device_id}/telemetry", dependencies=[Depends(viewer)])
+def telemetry(device_id: str, limit: int = Query(60, ge=1, le=300)):
+    device(device_id)
+    return query_rows("""SELECT time, voltage_v, current_a, temperature_c, soc_percent,
+        soh_percent, requested_power_kw, data_source FROM telemetry
+        WHERE device_id=%s ORDER BY time DESC LIMIT %s""", (device_id, limit))
+
+
+@app.get("/api/v1/devices/{device_id}/allocations", dependencies=[Depends(viewer)])
+def device_allocations(device_id: str, limit: int = Query(60, ge=1, le=300)):
+    device(device_id)
+    return query_rows("""SELECT allocation_id, issued_at, valid_until, allocated_power_kw, reason_codes
+        FROM allocations WHERE device_id=%s ORDER BY issued_at DESC LIMIT %s""", (device_id, limit))
+
+
+@app.get("/api/v1/station/status", dependencies=[Depends(viewer)])
+def station():
+    return dashboard_snapshot()["station"]
+
+
+@app.get("/api/v1/station/allocations", dependencies=[Depends(viewer)])
+def station_allocations(limit: int = Query(60, ge=1, le=300)):
+    return query_rows("""SELECT device_id, issued_at, valid_until, allocated_power_kw, reason_codes
+        FROM allocations ORDER BY issued_at DESC LIMIT %s""", (limit,))
+
+
+@app.get("/api/v1/network/metrics", dependencies=[Depends(viewer)])
+def network_metrics(limit: int = Query(60, ge=1, le=300)):
+    return query_rows("""SELECT time, source, destination, latency_ms, rtt_ms, jitter_ms,
+        packet_loss_percent FROM network_metrics ORDER BY time DESC LIMIT %s""", (limit,))
+
+
+@app.get("/api/v1/experiments", dependencies=[Depends(viewer)])
+def experiments(limit: int = Query(60, ge=1, le=300)):
+    return query_rows("""SELECT experiment_id, scenario, parameters, started_at, ended_at, status
+        FROM experiments ORDER BY started_at DESC LIMIT %s""", (limit,))
+
+
+@app.get("/api/v1/experiments/{experiment_id}", dependencies=[Depends(viewer)])
+def experiment(experiment_id: UUID):
+    records = query_rows("""SELECT experiment_id, scenario, parameters, started_at, ended_at, status
+        FROM experiments WHERE experiment_id=%s""", (experiment_id,))
+    if not records:
+        raise HTTPException(status_code=404, detail="Unknown experiment")
+    return records[0]
+
+
+@app.post("/api/v1/experiments/baseline/start", dependencies=[Depends(operator)])
+def start_baseline():
+    experiment_id = uuid4()
+    begin = datetime.now(timezone.utc)
+    try:
+        with database(read_only=False) as conn:
+            samples = []
+            for _ in range(5):
+                started = monotonic()
+                conn.execute("SELECT 1").fetchone()
+                samples.append((monotonic() - started) * 1000)
+            conn.execute("""INSERT INTO experiments
+                (experiment_id, scenario, parameters, started_at, ended_at, status, git_commit_sha)
+                VALUES (%s, 'API_DATABASE_BASELINE', %s, %s, now(), 'COMPLETED', %s)""",
+                (experiment_id, json.dumps({"samples": len(samples)}), begin,
+                 os.environ.get("LAB_GIT_SHA", "unknown")))
+            for elapsed in samples:
+                conn.execute("""INSERT INTO network_metrics (time, source, destination, rtt_ms, experiment_id)
+                    VALUES (clock_timestamp(), 'dashboard-api', 'timescaledb', %s, %s)""",
+                    (elapsed, experiment_id))
+    except psycopg.Error as error:
+        raise HTTPException(status_code=503, detail=DATABASE_UNAVAILABLE) from error
+    return {"experiment_id": experiment_id, "samples_ms": samples}
+
+
+@app.get("/api/v1/security/scans", dependencies=[Depends(admin)])
+def security_scans(limit: int = Query(60, ge=1, le=300)):
+    return query_rows("""SELECT scan_id, target_subnet::text, started_at, ended_at, status
+        FROM security_scans ORDER BY started_at DESC LIMIT %s""", (limit,))
+
+
+@app.get("/api/v1/model/status", dependencies=[Depends(viewer)])
+def model_status():
+    registry = Path(os.environ.get("SOH_MODEL_DIR", "models/soh"))
+    try:
+        version = json.loads((registry / "active.json").read_text())["model_version"]
+        if not isinstance(version, str) or not version.isalnum():
+            raise ValueError("invalid version")
+        metadata = json.loads((registry / version / "metadata.json").read_text())
+    except (OSError, ValueError, KeyError):
+        return {"inference_mode": "FALLBACK_FORMULA", "model_version": None}
+    return {"inference_mode": "MODEL_ESTIMATE", **metadata}
 
 
 @app.websocket("/api/v1/ws")
@@ -108,20 +277,27 @@ async def socket(websocket: WebSocket):
     await websocket.accept()
     try:
         credential = await asyncio.wait_for(websocket.receive_text(), timeout=5)
-        if not authorized(credential):
+        if credential_role(credential) is None:
             await websocket.close(code=1008)
             return
-        while True:
+        while credential_role(credential) is not None:
             try:
                 state = await asyncio.to_thread(snapshot)
                 await websocket.send_text(json.dumps(jsonable_encoder(state)))
             except psycopg.Error:
                 await websocket.send_json({"error": DATABASE_UNAVAILABLE})
             await asyncio.sleep(2)
+        await websocket.close(code=1008)
     except TimeoutError:
         await websocket.close(code=1008)
     except (WebSocketDisconnect, OSError):
         pass
+
+
+@app.get("/grafana", include_in_schema=False)
+def grafana():
+    port = int(os.environ.get("GRAFANA_PORT", "3001"))
+    return RedirectResponse(f"http://localhost:{port}/d/ev-lab", status_code=302)
 
 
 @app.get("/metrics", include_in_schema=False)
@@ -138,11 +314,15 @@ def metrics():
         ("ev_soc_percent", "soc_percent"),
         ("ev_soh_percent", "soh_percent"),
         ("ev_temperature_celsius", "temperature_c"),
+        ("ev_allocated_power_kw", "allocated_power_kw"),
     ]:
         gauge = Gauge(metric, field, ["device_id"], registry=registry)
         for device in state["devices"]:
             if device[field] is not None:
                 gauge.labels(device_id=device["device_id"]).set(device[field])
+    online = Gauge("ev_online", "EV telemetry is fresh", ["device_id"], registry=registry)
+    for device in state["devices"]:
+        online.labels(device_id=device["device_id"]).set(int(device["status"] != "OFFLINE"))
     return Response(generate_latest(registry), media_type="text/plain; version=0.0.4")
 
 

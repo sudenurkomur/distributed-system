@@ -18,3 +18,10 @@ button {background: #00694f; color: white; font-weight: 650; cursor: pointer}
 table {width: 100%; border-collapse: collapse; text-align: left}
 th, td {padding: 12px 10px; white-space: nowrap; border-bottom: 1px solid #dde8ed}
 thead {color: #386075}
+nav {display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:24px}
+nav a, nav button {background:white; border:1px solid #7a9aab; border-radius:8px; color:#102836; font-weight:650; padding:10px; text-decoration:none}
+nav button[aria-pressed="true"] {background:#00694f;color:white}
+.login-options {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px}
+.login-options form:nth-child(2) {display:grid;gap:8px}
+.device-link {background:transparent;border:0;color:#005b45;padding:0;text-decoration:underline}
+.details {margin-top:24px}

@@ -151,7 +151,13 @@ services:
     ports: ["127.0.0.1:8080:8000"]
     environment:
       DASHBOARD_TOKEN: ${DASHBOARD_TOKEN:-}
+      GRAFANA_PORT: ${GRAFANA_PORT:-3001}
+      DASHBOARD_JWT_SECRET: ${DASHBOARD_JWT_SECRET:-}
+      DASHBOARD_VIEWER_PASSWORD_HASH: ${DASHBOARD_VIEWER_PASSWORD_HASH:-}
+      DASHBOARD_OPERATOR_PASSWORD_HASH: ${DASHBOARD_OPERATOR_PASSWORD_HASH:-}
+      DASHBOARD_ADMIN_PASSWORD_HASH: ${DASHBOARD_ADMIN_PASSWORD_HASH:-}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run sh scripts/bootstrap-env.sh}
+    volumes: [./models/soh:/lab/models/soh:ro]
     networks: [cloud_net, dashboard_ingress]
   prometheus:
     profiles: [observability]
@@ -172,7 +178,7 @@ services:
       - ./infrastructure/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./infrastructure/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana_data:/var/lib/grafana
-    ports: ["127.0.0.1:3000:3000"]
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3001}:3000"]
     networks: [cloud_net, dashboard_ingress]
 networks:
   dashboard_ingress:
