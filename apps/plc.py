@@ -2,8 +2,8 @@
 
 from datetime import datetime, timezone
 from math import isfinite
-from threading import Lock
-from time import monotonic
+from threading import Lock, Thread
+from time import monotonic, sleep
 
 from apps.lab_io import serve
 
@@ -17,6 +17,23 @@ class Charger:
         self.expiry = self.updated
         self.fault = False
 
+    def advance(self, now):
+        active_seconds = max(0, min(now, self.expiry) - self.updated)
+        self.energy += self.power * active_seconds / 3600
+        self.updated = now
+        if now >= self.expiry:
+            self.power = 0.0
+
+    def snapshot(self):
+        with self.lock:
+            self.advance(monotonic())
+            return {"applied_power_kw": self.power, "energy_kwh": self.energy, "fault": self.fault}
+
+    def watch_expiry(self):
+        while True:
+            sleep(0.2)
+            self.snapshot()
+
     def apply(self, body):
         power = float(body["power_kw"])
         expiry = datetime.fromisoformat(body["valid_until"])
@@ -24,8 +41,7 @@ class Charger:
             raise ValueError("invalid command")
         with self.lock:
             now = monotonic()
-            self.energy += self.power * max(0, min(now, self.expiry) - self.updated) / 3600
-            self.updated = now
+            self.advance(now)
             ttl = (expiry - datetime.now(timezone.utc)).total_seconds()
             self.expiry = now + max(0, min(ttl, 10))
             self.power = power if ttl > 0 and not self.fault else 0
@@ -38,8 +54,7 @@ class Charger:
             raise ValueError("expected boolean")
         with self.lock:
             now = monotonic()
-            self.energy += self.power * max(0, min(now, self.expiry) - self.updated) / 3600
-            self.updated = now
+            self.advance(now)
             self.fault = body["enabled"]
             if self.fault:
                 self.power = 0.0
@@ -48,4 +63,5 @@ class Charger:
 
 if __name__ == "__main__":
     charger = Charger()
-    serve(5020, {"/command": charger.apply, "/fault": charger.set_fault})
+    Thread(target=charger.watch_expiry, daemon=True).start()
+    serve(5020, {"/command": charger.apply, "/fault": charger.set_fault, "/status": lambda _: charger.snapshot()})

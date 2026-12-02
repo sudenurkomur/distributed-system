@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from unittest import TestCase
+from unittest.mock import patch
 
 from apps.plc import Charger
 
@@ -24,3 +25,12 @@ class ChargerTests(TestCase):
         for power in (16, float("nan"), -1):
             with self.subTest(power=power), self.assertRaises(ValueError):
                 charger.apply({"power_kw": power, "valid_until": future})
+
+    def test_watchdog_stops_power_and_limits_energy_to_command_window(self):
+        with patch("apps.plc.monotonic", side_effect=[100, 100, 113, 200]):
+            charger = Charger()
+            future = (datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat()
+            charger.apply({"power_kw": 9, "valid_until": future})
+            expected = {"applied_power_kw": 0.0, "energy_kwh": 0.025, "fault": False}
+            self.assertEqual(charger.snapshot(), expected)
+            self.assertEqual(charger.snapshot(), expected)
