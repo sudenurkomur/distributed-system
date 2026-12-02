@@ -15,12 +15,14 @@ def main():
     slot = os.environ["EV_SLOT"]
     soc, soh, temperature, power = PROFILES[slot]
     sequence = 0
+    boot_id = uuid4()
     delay = 1
     while True:
         message = Telemetry(
             schema_version="1.0",
             correlation_id=uuid4(),
             message_id=uuid4(),
+            boot_id=boot_id,
             sequence_number=sequence,
             device_id=f"EV-{slot}",
             device_type="EV_BATTERY_CHARGING_CONTROLLER",

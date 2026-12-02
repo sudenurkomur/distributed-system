@@ -48,6 +48,7 @@ class DeviceMessage(Message):
 
 class Telemetry(DeviceMessage):
     message_id: UUID
+    boot_id: UUID | None = None
     sequence_number: Annotated[int, Field(ge=0, strict=True)]
     device_type: Literal["EV_BATTERY_CHARGING_CONTROLLER"]
     edge_id: Annotated[str, Field(pattern=r"^EDGE-[0-9]{2,}$")]
