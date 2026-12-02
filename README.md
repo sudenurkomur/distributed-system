@@ -88,3 +88,9 @@ docker compose -f docker-compose.yml -f docker-compose.security.yml \
 3. Fog kesintisi deneyini çalıştır ve gücün geri gelmesini bekle.
 4. Aynı `DASHBOARD_TOKEN` ile `python3 scripts/demo/smoke.py --requests 50 --workers 4` çalıştır.
 5. `frontend/` içinde `npm ci`, `npx playwright install chromium` ve `npm run test:e2e` çalıştır.
+Linux netem senaryosu yalnızca Fog’un broker ağına giden arayüzde çalışır. Desteklenen profiller `delay-50`, `delay-100`, `delay-250`, `jitter`, `loss-1` ve `loss-5`. Değişiklik süre sonunda kaldırılır. Çalıştığı sırada ikinci bir terminalde MQTT RTT probu başlatılabilir.
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.experiments.yml \
+  --profile experiments run --rm --no-deps netem /netem.sh delay-50 30
+```

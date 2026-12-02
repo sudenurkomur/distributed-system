@@ -1,0 +1,10 @@
+services:
+  netem:
+    profiles: [experiments]
+    build: ./infrastructure/netem
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN]
+    network_mode: service:fog-coordinator
+    volumes:
+      - ./scripts/experiments/netem.sh:/netem.sh:ro
+    command: [/netem.sh, baseline]
