@@ -16,7 +16,7 @@ done
 
 # Used with a fresh, loopback-only SonarQube instance on a disposable CI runner.
 password=$(openssl rand -hex 24)
-curl --fail-with-body -sS -u admin:admin -X POST "$url/api/users/change_password" \
+curl -fsS -u admin:admin -X POST "$url/api/users/change_password" \
   --data-urlencode login=admin --data-urlencode previousPassword=admin \
   --data-urlencode "password=$password" >/dev/null
 
@@ -24,12 +24,16 @@ gate=EV-Lab
 api() {
   endpoint=$1
   shift
-  curl --fail-with-body -sS -u "admin:$password" -X POST "$url/api/$endpoint" "$@"
+  if ! response=$(curl --fail-with-body -sS -u "admin:$password" -X POST "$url/api/$endpoint" "$@"); then
+    printf 'SonarQube %s: %s\n' "$endpoint" "$response" >&2
+    return 1
+  fi
+  printf '%s\n' "$response"
 }
-api projects/create --data-urlencode project=ev-edge-fog-lab --data-urlencode 'name=EV Edge Fog Charging Lab' >/dev/null
+api projects/create --data-urlencode project=ev-edge-fog-lab --data-urlencode 'name=EV Edge Fog Charging Lab' --data-urlencode mainBranch=main >/dev/null
 api qualitygates/create --data-urlencode "name=$gate" >/dev/null
 # Overall code thresholds apply even when the first commit has no earlier source baseline.
-for condition in 'coverage LT 80' 'duplicated_lines_density GT 3' 'reliability_rating GT 1' 'security_rating GT 1' 'sqale_rating GT 1' 'security_hotspots_reviewed LT 99.99' 'blocker_violations GT 0' 'critical_violations GT 0'; do
+for condition in 'coverage LT 80' 'duplicated_lines_density GT 3' 'reliability_rating GT 1' 'security_rating GT 1' 'sqale_rating GT 1' 'security_hotspots_reviewed LT 100' 'blocker_violations GT 0' 'critical_violations GT 0'; do
   set -- $condition
   api qualitygates/create_condition --data-urlencode "gateName=$gate" \
     --data-urlencode "metric=$1" --data-urlencode "op=$2" --data-urlencode "error=$3" >/dev/null
