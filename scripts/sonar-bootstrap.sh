@@ -15,7 +15,7 @@ for attempt in $(seq 1 90); do
 done
 
 # Used with a fresh, loopback-only SonarQube instance on a disposable CI runner.
-password=$(openssl rand -hex 24)
+password="Aa9!$(openssl rand -hex 24)"
 curl -fsS -u admin:admin -X POST "$url/api/users/change_password" \
   --data-urlencode login=admin --data-urlencode previousPassword=admin \
   --data-urlencode "password=$password" >/dev/null
