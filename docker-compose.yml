@@ -67,7 +67,7 @@ services:
       EV_SLOT: "01"
       MQTT_USERNAME: ${MQTT_USERNAME:-lab}
       MQTT_PASSWORD: ${MQTT_PASSWORD:?Run sh scripts/bootstrap-env.sh}
-    volumes: [./models/soh:/lab/models/soh:ro]
+    volumes: ["${SOH_MODELS_PATH:-./models/soh}:/lab/models/soh:ro"]
     networks: [iot_edge_net, edge_fog_net]
     healthcheck:
       test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://localhost:8081/health', timeout=2)"]
@@ -90,7 +90,7 @@ services:
       EV_SLOT: "02"
       MQTT_USERNAME: ${MQTT_USERNAME:-lab}
       MQTT_PASSWORD: ${MQTT_PASSWORD:?Run sh scripts/bootstrap-env.sh}
-    volumes: [./models/soh:/lab/models/soh:ro]
+    volumes: ["${SOH_MODELS_PATH:-./models/soh}:/lab/models/soh:ro"]
     networks: [iot_edge_net, edge_fog_net]
     healthcheck:
       test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://localhost:8081/health', timeout=2)"]
@@ -113,7 +113,7 @@ services:
       EV_SLOT: "03"
       MQTT_USERNAME: ${MQTT_USERNAME:-lab}
       MQTT_PASSWORD: ${MQTT_PASSWORD:?Run sh scripts/bootstrap-env.sh}
-    volumes: [./models/soh:/lab/models/soh:ro]
+    volumes: ["${SOH_MODELS_PATH:-./models/soh}:/lab/models/soh:ro"]
     networks: [iot_edge_net, edge_fog_net]
     healthcheck:
       test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://localhost:8081/health', timeout=2)"]
@@ -140,7 +140,7 @@ services:
     command: [apps.train_soh]
     volumes:
       - ./data:/lab/data
-      - ./models/soh:/lab/models/soh
+      - ${SOH_MODELS_PATH:-./models/soh}:/lab/models/soh
     networks: [cloud_net]
   dashboard-api:
     profiles: [dashboard]
@@ -157,7 +157,7 @@ services:
       DASHBOARD_OPERATOR_PASSWORD_HASH: ${DASHBOARD_OPERATOR_PASSWORD_HASH:-}
       DASHBOARD_ADMIN_PASSWORD_HASH: ${DASHBOARD_ADMIN_PASSWORD_HASH:-}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run sh scripts/bootstrap-env.sh}
-    volumes: [./models/soh:/lab/models/soh:ro]
+    volumes: ["${SOH_MODELS_PATH:-./models/soh}:/lab/models/soh:ro"]
     networks: [cloud_net, dashboard_ingress]
   prometheus:
     profiles: [observability]
