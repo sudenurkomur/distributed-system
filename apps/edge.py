@@ -39,14 +39,14 @@ class Edge:
             raise ValueError("telemetry outside freshness window")
         with self.lock:
             self.check_telemetry_order(message)
-            message = self.estimator.enrich(message)
-            self.telemetry = message
-            self.telemetry_ids.append(message.message_id)
-            self.last_sample = monotonic()
             if message.temperature_c >= 50:
                 self.command(0, now)
                 self.active_allocation = None
                 self.event("LOCAL_CRITICAL_TEMPERATURE", message.correlation_id)
+            message = self.estimator.enrich(message)
+            self.telemetry = message
+            self.telemetry_ids.append(message.message_id)
+            self.last_sample = monotonic()
             info = self.broker.publish(
                 f"ev/{self.device_id}/telemetry", message.model_dump_json(), qos=1
             )
@@ -78,10 +78,10 @@ class Edge:
     def check_expiry(self, now):
         with self.lock:
             active = self.active_allocation
-            if active is not None and now >= active.valid_until:
+            if active is not None and now >= active[0]:
                 # The PLC independently enforces the same expiry even during a partition.
                 self.active_allocation = None
-                self.event("EDGE_FALLBACK_TTL", active.correlation_id)
+                self.event("EDGE_FALLBACK_TTL", active[1])
 
     def watchdog(self):
         while True:
@@ -109,8 +109,9 @@ class Edge:
             temperature = self.telemetry.temperature_c
             thermal_cap = 3 if temperature >= 45 else 6 if temperature >= 40 else 15
             power = min(safe_power, thermal_cap)
-            result = self.command(power, min(message.valid_until, now + timedelta(seconds=10)))
-            self.active_allocation = message if result["applied_power_kw"] > 0 else None
+            expiry = min(message.valid_until, now + timedelta(seconds=10))
+            result = self.command(power, expiry)
+            self.active_allocation = (expiry, message.correlation_id) if result["applied_power_kw"] > 0 else None
             if result["applied_power_kw"] < power:
                 self.event("LOCAL_PLC_POWER_LIMIT", message.correlation_id)
             elif power < safe_power:
