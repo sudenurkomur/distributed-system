@@ -51,3 +51,13 @@ docker compose --profile dashboard up -d --build
 ```
 
 Tarayıcıda `http://localhost:8080` adresini aç ve o oturum için oluşturduğun erişim anahtarını gir. Panel yalnızca yerel bilgisayarda yayınlanır. FastAPI, TimescaleDB’den araç ve istasyon durumunu okur. React paneli WebSocket üzerinden her iki saniyede bir güncellenir. Mevcut panel erişimi tek, salt okunur demo anahtarıyla sağlanır. Rol tabanlı kullanıcı yönetimi ve deney işlemleri ayrı iş olarak takip edilir.
+
+## Prometheus ve Grafana
+
+```sh
+export DASHBOARD_TOKEN="$(openssl rand -hex 32)"
+export GRAFANA_PASSWORD="$(openssl rand -hex 24)"
+docker compose --profile dashboard --profile observability up -d --build
+```
+
+Prometheus `http://localhost:9090` üzerinden API metriklerini toplar. Grafana `http://localhost:3000/d/ev-lab` adresinde provision edilen istasyon ve batarya grafiklerini gösterir. İlk Grafana oturumunda kullanıcı adı `admin` ve başlangıçta belirlenen parola kullanılır.

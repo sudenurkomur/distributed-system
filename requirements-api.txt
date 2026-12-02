@@ -1,3 +1,4 @@
 -r requirements-runtime.txt
 fastapi==0.116.2
 uvicorn[standard]==0.35.0
+prometheus-client==0.23.1

@@ -9,6 +9,8 @@ from secrets import compare_digest
 from fastapi import FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import Response
+from prometheus_client import CollectorRegistry, Gauge, generate_latest
 import psycopg
 from psycopg.rows import dict_row
 
@@ -99,6 +101,28 @@ async def socket(websocket: WebSocket):
         await websocket.close(code=1008)
     except WebSocketDisconnect:
         pass
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics():
+    try:
+        state = snapshot()
+    except psycopg.Error as error:
+        raise HTTPException(status_code=503, detail="Database unavailable") from error
+    registry = CollectorRegistry()
+    station = state["station"]
+    Gauge("station_capacity_kw", "Station capacity", registry=registry).set(station["capacity_kw"])
+    Gauge("station_allocated_power_kw", "Unexpired station allocation", registry=registry).set(station["current_kw"])
+    for metric, field in [
+        ("ev_soc_percent", "soc_percent"),
+        ("ev_soh_percent", "soh_percent"),
+        ("ev_temperature_celsius", "temperature_c"),
+    ]:
+        gauge = Gauge(metric, field, ["device_id"], registry=registry)
+        for device in state["devices"]:
+            if device[field] is not None:
+                gauge.labels(device_id=device["device_id"]).set(device[field])
+    return Response(generate_latest(registry), media_type="text/plain; version=0.0.4")
 
 
 if Path("/lab/frontend/dist").is_dir():

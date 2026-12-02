@@ -1,0 +1,125 @@
+{
+  "uid": "ev-lab",
+  "title": "EV Şarj Laboratuvarı",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "İstasyon gücü",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ev-prometheus"
+      },
+      "targets": [
+        {
+          "expr": "station_allocated_power_kw",
+          "refId": "A",
+          "legendFormat": "{{device_id}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatt"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "İstasyon limiti",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ev-prometheus"
+      },
+      "targets": [
+        {
+          "expr": "station_capacity_kw",
+          "refId": "A",
+          "legendFormat": "{{device_id}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatt"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Batarya sağlığı",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ev-prometheus"
+      },
+      "targets": [
+        {
+          "expr": "ev_soh_percent",
+          "refId": "A",
+          "legendFormat": "{{device_id}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Batarya sıcaklığı",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ev-prometheus"
+      },
+      "targets": [
+        {
+          "expr": "ev_temperature_celsius",
+          "refId": "A",
+          "legendFormat": "{{device_id}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius"
+        },
+        "overrides": []
+      }
+    }
+  ]
+}
