@@ -78,3 +78,13 @@ Dashboard çalışırken OWASP ZAP baseline, Compose içindeki sabit hedefe yön
 docker compose -f docker-compose.yml -f docker-compose.security.yml \
   --profile dashboard --profile security run --rm --no-deps zap-baseline
 ```
+
+## Uçtan uca demo ve sınırlı yük testi
+
+Önce Faz 5 ve 6 kurulumuyla simülasyonu, paneli ve izleme servislerini başlat. Araçların veritabanına kayıt olması birkaç saniye sürebilir. Örnek adımlar:
+
+1. Panelde üç aracı ve istasyon tahsisinin 30 kW’ı aşmadığını kontrol et.
+2. Grafana’da EV Şarj Laboratuvarı panosunu aç.
+3. Fog kesintisi deneyini çalıştır ve gücün geri gelmesini bekle.
+4. Aynı `DASHBOARD_TOKEN` ile `python3 scripts/demo/smoke.py --requests 50 --workers 4` çalıştır.
+5. `frontend/` içinde `npm ci`, `npx playwright install chromium` ve `npm run test:e2e` çalıştır.

@@ -13,3 +13,5 @@ frontend/node_modules/
 frontend/dist/
 
 .dashboard-token
+frontend/test-results/
+frontend/playwright-report/
