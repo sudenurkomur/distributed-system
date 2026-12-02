@@ -3,7 +3,8 @@ set -eu
 
 url=${SONAR_HOST_URL:-http://127.0.0.1:9000}
 for attempt in $(seq 1 90); do
-  if curl -fsS "$url/api/system/status" 2>/dev/null | jq -e '.status == "UP"' >/dev/null; then
+  if status=$(curl -fsS "$url/api/system/status" 2>/dev/null) &&
+    [ "$(printf '%s\n' "$status" | jq -r .status)" = UP ]; then
     break
   fi
   if [ "$attempt" -eq 90 ]; then
