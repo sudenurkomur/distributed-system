@@ -120,6 +120,14 @@ services:
     networks: [iot_edge_net]
     healthcheck:
       test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://localhost:5020/health', timeout=2)"]
+  fog-coordinator:
+    build: .
+    command: [apps.fog]
+    environment:
+      MQTT_USERNAME: ${MQTT_USERNAME:-lab}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:?Run sh scripts/bootstrap-env.sh}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run sh scripts/bootstrap-env.sh}
+    networks: [edge_fog_net, cloud_net]
 networks:
   iot_edge_net:
     driver: bridge

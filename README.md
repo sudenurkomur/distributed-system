@@ -33,3 +33,7 @@ docker compose down
 ## Faz 2 simülasyonu
 
 Aynı Compose komutu üç set EV, Edge ve PLC servisini çalıştırır. EV profilleri sentetiktir. EV yerel HTTP üzerinden Edge’e telemetri yollar. Edge doğrulanan veriyi QoS 1 ile Mosquitto’ya iletir. PLC simülatörünün HTTP adaptörü, geçerlilik süresini sınırlayan güç komutu, arıza ve enerji sayaçları içerir. Fog tahsisi gelene kadar PLC güç uygulamaz. Fog karar algoritması, SOH inference ve dashboard ilgili fazlarda eklenir.
+
+## Faz 3 güç tahsisi
+
+Fog son geçerli telemetriyi liveness sinyali olarak kullanır ve her 5 saniyede bir tahsis hesaplar. Komutlar 4 saniyede sona erer. Döngüler arasında kalan 1 saniye farklı tahsislerin aynı anda uygulanmasını engellemek içindir. Fog önce TimescaleDB’ye kararları yazar, ardından MQTT üzerinden yayımlar. DB erişilemezse yeni komut çıkmaz. Telemetri kaydı şu aşamada her döngünün son örneğini saklar.
