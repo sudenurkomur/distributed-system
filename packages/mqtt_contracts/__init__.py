@@ -61,8 +61,15 @@ class Telemetry(DeviceMessage):
     charging_state: State
     data_source: Literal["BATTERY_DATASET_REPLAY", "SYNTHETIC_DEMO"]
 
+    current_capacity_ah: Power | None = None
+    nominal_capacity_ah: Annotated[Decimal, Field(gt=0, allow_inf_nan=False)] | None = None
+    inference_mode: Literal["DEVICE_REPORTED", "FALLBACK_FORMULA", "MODEL_ESTIMATE"] = "DEVICE_REPORTED"
+    model_version: str | None = None
+
     @model_validator(mode="after")
     def check_requested_power(self):
+        if (self.current_capacity_ah is None) != (self.nominal_capacity_ah is None):
+            raise ValueError("capacities must be supplied together")
         if self.requested_power_kw > self.max_allowed_power_kw:
             raise ValueError("requested power exceeds device limit")
         return self

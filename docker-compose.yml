@@ -67,6 +67,7 @@ services:
       EV_SLOT: "01"
       MQTT_USERNAME: ${MQTT_USERNAME:-lab}
       MQTT_PASSWORD: ${MQTT_PASSWORD:?Run sh scripts/bootstrap-env.sh}
+    volumes: [./models/soh:/lab/models/soh:ro]
     networks: [iot_edge_net, edge_fog_net]
     healthcheck:
       test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://localhost:8081/health', timeout=2)"]
@@ -89,6 +90,7 @@ services:
       EV_SLOT: "02"
       MQTT_USERNAME: ${MQTT_USERNAME:-lab}
       MQTT_PASSWORD: ${MQTT_PASSWORD:?Run sh scripts/bootstrap-env.sh}
+    volumes: [./models/soh:/lab/models/soh:ro]
     networks: [iot_edge_net, edge_fog_net]
     healthcheck:
       test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://localhost:8081/health', timeout=2)"]
@@ -111,6 +113,7 @@ services:
       EV_SLOT: "03"
       MQTT_USERNAME: ${MQTT_USERNAME:-lab}
       MQTT_PASSWORD: ${MQTT_PASSWORD:?Run sh scripts/bootstrap-env.sh}
+    volumes: [./models/soh:/lab/models/soh:ro]
     networks: [iot_edge_net, edge_fog_net]
     healthcheck:
       test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://localhost:8081/health', timeout=2)"]
@@ -128,6 +131,17 @@ services:
       MQTT_PASSWORD: ${MQTT_PASSWORD:?Run sh scripts/bootstrap-env.sh}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run sh scripts/bootstrap-env.sh}
     networks: [edge_fog_net, cloud_net]
+  cloud-analytics:
+    profiles: [training]
+    build:
+      context: .
+      target: training
+    user: "0:0"
+    command: [apps.train_soh]
+    volumes:
+      - ./data:/lab/data
+      - ./models/soh:/lab/models/soh
+    networks: [cloud_net]
 networks:
   iot_edge_net:
     driver: bridge

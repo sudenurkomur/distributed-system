@@ -6,3 +6,6 @@ __pycache__/
 .coverage
 coverage.xml
 .scannerwork/
+data/raw/
+data/processed/
+models/soh/*

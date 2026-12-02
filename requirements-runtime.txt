@@ -1,3 +1,5 @@
 paho-mqtt==2.1.0
 pydantic==2.11.9
 psycopg[binary]==3.2.10
+joblib==1.5.2
+scikit-learn==1.7.2

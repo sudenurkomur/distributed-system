@@ -10,6 +10,7 @@ import paho.mqtt.client as mqtt
 from pydantic import ValidationError
 
 from apps.lab_io import post, serve
+from apps.soh import Estimator
 from packages.mqtt_contracts import Allocation, StopCommand, Telemetry
 
 
@@ -24,6 +25,7 @@ class Edge:
         self.seen = deque(maxlen=512)
         self.last_issued = datetime.min.replace(tzinfo=timezone.utc)
         self.last_sample = 0.0
+        self.estimator = Estimator(os.environ.get("SOH_MODEL_DIR", "models/soh"))
 
     def receive_telemetry(self, body):
         message = Telemetry.model_validate(body)
@@ -35,6 +37,7 @@ class Edge:
         with self.lock:
             if self.telemetry and message.timestamp_utc <= self.telemetry.timestamp_utc:
                 raise ValueError("duplicate or out-of-order telemetry")
+            message = self.estimator.enrich(message)
             info = self.broker.publish(
                 f"ev/{self.device_id}/telemetry", message.model_dump_json(), qos=1
             )

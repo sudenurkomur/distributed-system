@@ -37,3 +37,7 @@ Aynı Compose komutu üç set EV, Edge ve PLC servisini çalıştırır. EV prof
 ## Faz 3 güç tahsisi
 
 Fog son geçerli telemetriyi liveness sinyali olarak kullanır ve her 5 saniyede bir tahsis hesaplar. Komutlar 4 saniyede sona erer. Döngüler arasında kalan 1 saniye farklı tahsislerin aynı anda uygulanmasını engellemek içindir. Fog önce TimescaleDB’ye kararları yazar, ardından MQTT üzerinden yayımlar. DB erişilemezse yeni komut çıkmaz. Telemetri kaydı şu aşamada her döngünün son örneğini saklar.
+
+## Faz 4 batarya sağlığı
+
+[Veri hazırlama, eğitim ve Edge model kullanımı](data/README.md) sentetik demo ile NASA veri modunu açıklar. SOH tahmini bir simülasyon sonucudur. Model dosyası bulunmadığında Edge kapasite oranıyla çalışmayı sürdürür.

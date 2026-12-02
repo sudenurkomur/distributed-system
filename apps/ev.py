@@ -31,6 +31,8 @@ def main():
             temperature_c=temperature + (9 if slot == "02" and sequence % 10 >= 8 else 0),
             soc_percent=soc,
             estimated_soh_percent=soh,
+            current_capacity_ah=soh / 50,
+            nominal_capacity_ah=2,
             requested_power_kw=power,
             max_allowed_power_kw=power,
             charging_state="REQUESTING",

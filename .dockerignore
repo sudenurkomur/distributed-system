@@ -5,3 +5,4 @@
 !apps/**
 !packages/
 !packages/**
+!requirements-training.txt
