@@ -38,6 +38,19 @@ def synthetic_rows(seed):
             )
 
 
+def discharge_samples(readings):
+    capacity = float(readings["Capacity"])
+    if not np.isfinite(capacity) or capacity <= 0:
+        return
+    samples = zip(*(np.atleast_1d(readings[name]) for name in
+                    ("Voltage_measured", "Current_measured", "Temperature_measured", "Time")))
+    for voltage, current, temperature, elapsed in samples:
+        if voltage > 0 and elapsed >= 0 and all(np.isfinite([voltage, current, temperature, elapsed])):
+            yield dict(voltage_v=float(voltage), current_a=abs(float(current)),
+                       temperature_c=float(temperature), elapsed_time_s=float(elapsed),
+                       capacity_ah=capacity)
+
+
 def nasa_rows(raw, nominal):
     for path in sorted(raw.rglob("*.mat")):
         if not path.stem.startswith("B"):
@@ -47,21 +60,10 @@ def nasa_rows(raw, nominal):
         if isinstance(cycles, dict):
             cycles = [cycles]
         for index, cycle in enumerate(cycles):
-            if cycle["type"] != "discharge":
-                continue
-            readings = cycle["data"]
-            capacity = float(readings["Capacity"])
-            samples = zip(*(np.atleast_1d(readings[name]) for name in
-                            ("Voltage_measured", "Current_measured", "Temperature_measured", "Time")))
-            for voltage, current, temperature, elapsed in samples:
-                if voltage <= 0 or elapsed < 0 or capacity <= 0:
-                    continue
-                if not all(np.isfinite([voltage, current, temperature, elapsed, capacity])):
-                    continue
-                yield dict(battery_id=path.stem, cycle_index=index, voltage_v=float(voltage),
-                           current_a=abs(float(current)), temperature_c=float(temperature),
-                           elapsed_time_s=float(elapsed), capacity_ah=capacity,
-                           nominal_capacity_ah=nominal, data_source=NASA)
+            if cycle["type"] == "discharge":
+                for sample in discharge_samples(cycle["data"]):
+                    yield dict(sample, battery_id=path.stem, cycle_index=index,
+                               nominal_capacity_ah=nominal, data_source=NASA)
 
 
 def train(rows, seed):

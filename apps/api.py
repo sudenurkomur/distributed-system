@@ -17,6 +17,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 app = FastAPI(title="EV Edge Fog Lab")
+DATABASE_UNAVAILABLE = "Database unavailable"
 
 
 def authorized(value):
@@ -87,7 +88,7 @@ def ready():
         with database() as conn:
             conn.execute("SELECT 1")
     except psycopg.Error as error:
-        raise HTTPException(status_code=503, detail="Database unavailable") from error
+        raise HTTPException(status_code=503, detail=DATABASE_UNAVAILABLE) from error
     return {"status": "ready"}
 
 
@@ -99,7 +100,7 @@ def dashboard_snapshot(authorization: str = Header(default="")):
     try:
         return snapshot()
     except psycopg.Error as error:
-        raise HTTPException(status_code=503, detail="Database unavailable") from error
+        raise HTTPException(status_code=503, detail=DATABASE_UNAVAILABLE) from error
 
 
 @app.websocket("/api/v1/ws")
@@ -115,7 +116,7 @@ async def socket(websocket: WebSocket):
                 state = await asyncio.to_thread(snapshot)
                 await websocket.send_text(json.dumps(jsonable_encoder(state)))
             except psycopg.Error:
-                await websocket.send_json({"error": "Database unavailable"})
+                await websocket.send_json({"error": DATABASE_UNAVAILABLE})
             await asyncio.sleep(2)
     except TimeoutError:
         await websocket.close(code=1008)
@@ -128,7 +129,7 @@ def metrics():
     try:
         state = snapshot()
     except psycopg.Error as error:
-        raise HTTPException(status_code=503, detail="Database unavailable") from error
+        raise HTTPException(status_code=503, detail=DATABASE_UNAVAILABLE) from error
     registry = CollectorRegistry()
     station = state["station"]
     Gauge("station_capacity_kw", "Station capacity", registry=registry).set(station["capacity_kw"])
