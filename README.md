@@ -12,7 +12,7 @@ docker compose config --quiet
 docker compose up -d --wait
 docker compose ps
 python3.12 -m venv .venv
-.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python -m pip install -r requirements-dev.txt -r requirements-training.txt
 .venv/bin/python -m unittest discover -s tests -v
 docker compose down
 ```
