@@ -67,3 +67,10 @@ Prometheus `http://localhost:9090` üzerinden API metriklerini toplar. Grafana `
 `docker compose exec -T fog-coordinator python -m apps.mqtt_probe --count 100` yerel broker üzerinden ölçülen RTT için p50/p95/p99 ve zaman aşımı oranını verir. Zaman aşımı oranı uygulama katmanına aittir.
 
 `sh scripts/experiments/fog-outage.sh distributed-system` aynı Compose projesinde Fog’u durdurur, PLC gücünün sıfıra düştüğünü kontrol eder ve ardından Fog’u başlatıp gücün geri geldiğini doğrular. Deney sırasında çalışan simülasyonda kısa bir kesinti olur.
+
+Linux netem senaryosu yalnızca Fog’un broker ağına giden arayüzde çalışır. Desteklenen profiller `delay-50`, `delay-100`, `delay-250`, `jitter`, `loss-1` ve `loss-5`. Değişiklik süre sonunda kaldırılır. Çalıştığı sırada ikinci bir terminalde MQTT RTT probu başlatılabilir.
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.experiments.yml \
+  --profile experiments run --rm --no-deps netem /netem.sh delay-50 30
+```
