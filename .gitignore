@@ -15,3 +15,5 @@ frontend/dist/
 .dashboard-token
 frontend/test-results/
 frontend/playwright-report/
+models/nasa-soh/
+experiment-results/

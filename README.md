@@ -94,3 +94,13 @@ Linux netem senaryosu yalnızca Fog’un broker ağına giden arayüzde çalış
 docker compose -f docker-compose.yml -f docker-compose.experiments.yml \
   --profile experiments run --rm --no-deps netem /netem.sh delay-50 30
 ```
+
+Aynı Compose projesinde broker, Edge veya veritabanı toparlanmasını sınamak için
+`sh scripts/experiments/failure.sh distributed-system broker` çalıştır. Son argüman `broker`, `edge`, `database` veya `fog` olabilir. Betik yalnızca seçili servisi kısa süre durdurur ve sonunda geri açar.
+
+Ağ profillerinin gerçek MQTT RTT sonuçlarını CSV, JSON ve Markdown'a çıkarmak için netem imajını derle ve probu çalıştır.
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.experiments.yml --profile experiments build netem
+python3 scripts/experiments/rtt-report.py --preset baseline delay-50 --probes 10
+```
