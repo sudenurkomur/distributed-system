@@ -46,9 +46,13 @@ def discharge_samples(readings):
                     ("Voltage_measured", "Current_measured", "Temperature_measured", "Time")))
     for voltage, current, temperature, elapsed in samples:
         if voltage > 0 and elapsed >= 0 and all(np.isfinite([voltage, current, temperature, elapsed])):
-            yield dict(voltage_v=float(voltage), current_a=abs(float(current)),
-                       temperature_c=float(temperature), elapsed_time_s=float(elapsed),
-                       capacity_ah=capacity)
+            yield {
+                "voltage_v": float(voltage),
+                "current_a": abs(float(current)),
+                "temperature_c": float(temperature),
+                "elapsed_time_s": float(elapsed),
+                "capacity_ah": capacity,
+            }
 
 
 def nasa_rows(raw, nominal):
