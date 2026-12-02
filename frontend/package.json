@@ -1,0 +1,9 @@
+{
+  "name": "ev-edge-fog-dashboard",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {"build": "vite build"},
+  "dependencies": {"react": "19.2.0", "react-dom": "19.2.0"},
+  "devDependencies": {"vite": "7.2.6"}
+}

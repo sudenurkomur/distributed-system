@@ -142,6 +142,17 @@ services:
       - ./data:/lab/data
       - ./models/soh:/lab/models/soh
     networks: [cloud_net]
+  dashboard-api:
+    profiles: [dashboard]
+    build:
+      context: .
+      target: dashboard-api
+    command: [uvicorn, apps.api:app, --host, 0.0.0.0, --port, "8000"]
+    ports: ["127.0.0.1:8080:8000"]
+    environment:
+      DASHBOARD_TOKEN: ${DASHBOARD_TOKEN:-}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run sh scripts/bootstrap-env.sh}
+    networks: [cloud_net]
 networks:
   iot_edge_net:
     driver: bridge

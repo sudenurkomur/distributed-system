@@ -1,0 +1,20 @@
+:root {font-family: Inter, system-ui, sans-serif; color: #102836; background: #eef4f7; font-synthesis: none}
+* {box-sizing: border-box}
+body {margin: 0}
+main {max-width: 1120px; margin: auto; padding: clamp(20px, 5vw, 64px)}
+header {display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 26px}
+.eyebrow {color: #386075; margin-bottom: 8px}
+h1 {font-size: clamp(2rem, 5vw, 3.5rem); letter-spacing: -.045em; margin: 0}
+.status {color: #00694f; font-weight: 650}
+.summary {display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 12px; margin-bottom: 32px}
+.summary > div, form, .table {background: white; border: 1px solid #d0dfe6; border-radius: 12px; padding: 16px}
+.summary strong {display: block; font-size: 1.9rem; margin-top: 8px}
+form {max-width: 520px}
+.form-row {display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap}
+input, button {font: inherit; padding: 10px; border: 1px solid #7a9aab; border-radius: 8px}
+input {flex: 1; min-width: 120px}
+button {background: #00694f; color: white; font-weight: 650; cursor: pointer}
+.table {overflow-x: auto}
+table {width: 100%; border-collapse: collapse; text-align: left}
+th, td {padding: 12px 10px; white-space: nowrap; border-bottom: 1px solid #dde8ed}
+thead {color: #386075}

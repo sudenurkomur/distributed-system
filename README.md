@@ -41,3 +41,13 @@ Fog son geçerli telemetriyi liveness sinyali olarak kullanır ve her 5 saniyede
 ## Faz 4 batarya sağlığı
 
 [Veri hazırlama, eğitim ve Edge model kullanımı](data/README.md) sentetik demo ile NASA veri modunu açıklar. SOH tahmini bir simülasyon sonucudur. Model dosyası bulunmadığında Edge kapasite oranıyla çalışmayı sürdürür.
+
+## Canlı panel
+
+```sh
+sh scripts/bootstrap-env.sh
+export DASHBOARD_TOKEN="$(openssl rand -hex 32)"
+docker compose --profile dashboard up -d --build
+```
+
+Tarayıcıda `http://localhost:8080` adresini aç ve o oturum için oluşturduğun erişim anahtarını gir. Panel yalnızca yerel bilgisayarda yayınlanır. FastAPI, TimescaleDB’den araç ve istasyon durumunu okur. React paneli WebSocket üzerinden her iki saniyede bir güncellenir. Mevcut panel erişimi tek, salt okunur demo anahtarıyla sağlanır. Rol tabanlı kullanıcı yönetimi ve deney işlemleri ayrı iş olarak takip edilir.
