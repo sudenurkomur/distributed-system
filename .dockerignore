@@ -1,0 +1,7 @@
+*
+!Dockerfile
+!requirements-runtime.txt
+!apps/
+!apps/**
+!packages/
+!packages/**

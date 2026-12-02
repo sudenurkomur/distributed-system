@@ -29,3 +29,7 @@ docker compose down
 - Docker subnet’leri çakışmaları azaltmak için otomatik seçilir. IoT ağı tanımlıdır ve ilk üye servisleri Faz 2’de eklenir.
 - Faz 1 servislere host portu açmaz. Local MQTT bağlantıları için TLS’siz ve parolalı iletişim kullanır. Parolalar yerel `.env` dosyasında üretilir.
 - Payload’lar saat dilimi içeren ISO 8601 zamanları ve UUID kullanır. Decimal güç alanları JSON sayı dizgesi olarak yazılır. SOC ve SOH birimi yüzdedir. Henüz eğitim veya gerçek veri replay’i çalışmaz.
+
+## Faz 2 simülasyonu
+
+Aynı Compose komutu üç set EV, Edge ve PLC servisini çalıştırır. EV profilleri sentetiktir. EV yerel HTTP üzerinden Edge’e telemetri yollar. Edge doğrulanan veriyi QoS 1 ile Mosquitto’ya iletir. PLC simülatörünün HTTP adaptörü, geçerlilik süresini sınırlayan güç komutu, arıza ve enerji sayaçları içerir. Fog tahsisi gelene kadar PLC güç uygulamaz. Fog karar algoritması, SOH inference ve dashboard ilgili fazlarda eklenir.

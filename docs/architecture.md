@@ -45,7 +45,7 @@ docker-compose.yml          temel servisler ve ağlar
 | Redis | 6379/TCP | cloud_net | 1 |
 | EV 01–03 | Çıkış bağlantısı | iot_edge_net | 2 |
 | Edge 01–03 | 8081/TCP telemetri | iot_edge_net, edge_fog_net | 2 |
-| PLC 01–03 | 5020/TCP Modbus simülasyonu | iot_edge_net | 2 |
+| PLC 01–03 | 5020/TCP HTTP şarj simülasyonu | iot_edge_net | 2 |
 | Fog | 9100/TCP metrik | edge_fog_net, cloud_net | 3 |
 | Cloud Analytics | Çıkış bağlantısı | cloud_net | 4 |
 | API ve Frontend | 8000 ve 80/TCP | cloud_net | 5 |

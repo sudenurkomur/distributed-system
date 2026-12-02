@@ -54,6 +54,72 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
+  ev-simulator-01:
+    build: .
+    command: [apps.ev]
+    environment:
+      EV_SLOT: "01"
+    networks: [iot_edge_net]
+  edge-01:
+    build: .
+    command: [apps.edge]
+    environment:
+      EV_SLOT: "01"
+      MQTT_USERNAME: ${MQTT_USERNAME:-lab}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:?Run sh scripts/bootstrap-env.sh}
+    networks: [iot_edge_net, edge_fog_net]
+    healthcheck:
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://localhost:8081/health', timeout=2)"]
+  plc-simulator-01:
+    build: .
+    command: [apps.plc]
+    networks: [iot_edge_net]
+    healthcheck:
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://localhost:5020/health', timeout=2)"]
+  ev-simulator-02:
+    build: .
+    command: [apps.ev]
+    environment:
+      EV_SLOT: "02"
+    networks: [iot_edge_net]
+  edge-02:
+    build: .
+    command: [apps.edge]
+    environment:
+      EV_SLOT: "02"
+      MQTT_USERNAME: ${MQTT_USERNAME:-lab}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:?Run sh scripts/bootstrap-env.sh}
+    networks: [iot_edge_net, edge_fog_net]
+    healthcheck:
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://localhost:8081/health', timeout=2)"]
+  plc-simulator-02:
+    build: .
+    command: [apps.plc]
+    networks: [iot_edge_net]
+    healthcheck:
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://localhost:5020/health', timeout=2)"]
+  ev-simulator-03:
+    build: .
+    command: [apps.ev]
+    environment:
+      EV_SLOT: "03"
+    networks: [iot_edge_net]
+  edge-03:
+    build: .
+    command: [apps.edge]
+    environment:
+      EV_SLOT: "03"
+      MQTT_USERNAME: ${MQTT_USERNAME:-lab}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:?Run sh scripts/bootstrap-env.sh}
+    networks: [iot_edge_net, edge_fog_net]
+    healthcheck:
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://localhost:8081/health', timeout=2)"]
+  plc-simulator-03:
+    build: .
+    command: [apps.plc]
+    networks: [iot_edge_net]
+    healthcheck:
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://localhost:5020/health', timeout=2)"]
 networks:
   iot_edge_net:
     driver: bridge
