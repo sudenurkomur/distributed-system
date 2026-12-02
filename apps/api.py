@@ -36,7 +36,8 @@ def snapshot():
         rows = conn.execute("""
             SELECT d.device_id, d.status, d.data_source, d.last_seen_at,
                    t.soc_percent, t.soh_percent, t.temperature_c,
-                   a.allocated_power_kw, a.valid_until
+                   CASE WHEN a.valid_until > now() THEN a.allocated_power_kw ELSE 0 END AS allocated_power_kw,
+                   a.valid_until
             FROM devices d
             LEFT JOIN LATERAL (
                 SELECT soc_percent, soh_percent, temperature_c
@@ -99,7 +100,7 @@ async def socket(websocket: WebSocket):
             await asyncio.sleep(2)
     except TimeoutError:
         await websocket.close(code=1008)
-    except WebSocketDisconnect:
+    except (WebSocketDisconnect, OSError):
         pass
 
 
