@@ -34,11 +34,11 @@ flowchart TD
     Smoke --> Artifact[Release artifact]
 ```
 
-Phase 1 workflow’u yalnızca sözleşme ve altyapı kontrollerini çalıştırır. Diğer işler ve required check ayarları ilgili fazlarda devreye alınır.
+Phase 1 workflow’u sözleşme, altyapı ve SonarQube Quality Gate kontrollerini çalıştırır. Diğer işler ilgili fazlarda devreye alınır. [Çalışan gate ve edition sınırları](sonar-quality-gate.md).
 
 ## SonarQube hedefi
 
-Backend ve frontend ayrı proje anahtarları kullanır. Backend pytest XML, frontend Vitest LCOV yükler. Derlenmiş dosyalar, bağımlılıklar ve üretilen kaynaklar analiz kapsamına alınmaz. New Code için reliability, security ve maintainability A, blocker ve critical 0, incelenen security hotspot %100, coverage en az %80 ve duplication en çok %3 hedeflenir. Sonar bekleme adımı kapı başarısızlığında CI’ı başarısız bitirir. SonarQube ayrı PostgreSQL kullanır.
+Hedef tasarımda backend ve frontend ayrı proje anahtarları kullanır. Backend pytest XML, frontend Vitest LCOV yükler. Derlenmiş dosyalar, bağımlılıklar ve üretilen kaynaklar analiz kapsamına alınmaz. New Code için reliability, security ve maintainability A, blocker ve critical 0, incelenen security hotspot %100, coverage en az %80 ve duplication en çok %3 hedeflenir. Sonar bekleme adımı kapı başarısızlığında CI’ı başarısız bitirir. SonarQube ayrı PostgreSQL kullanır.
 
 ## GitHub kuralı
 

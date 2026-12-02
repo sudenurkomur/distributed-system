@@ -21,6 +21,7 @@ docker compose down
 
 - [Mimari, servis sözleşmeleri ve yol haritası](docs/architecture.md)
 - [Dallar, kontroller ve main’e birleştirme](docs/ci-cd.md)
+- [SonarQube Quality Gate ve Community Build sınırları](docs/sonar-quality-gate.md)
 
 ## Assumptions
 
