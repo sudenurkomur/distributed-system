@@ -59,11 +59,22 @@ jobs:
           token="$(sh scripts/sonar-bootstrap.sh)"
           echo "::add-mask::$token"
           export SONAR_TOKEN="$token"
+          printf 'SONAR_TOKEN=%s\n' "$token" >> "$GITHUB_ENV"
           docker run --rm --network host --user "$(id -u):$(id -g)" \
             -e SONAR_TOKEN -e SONAR_HOST_URL=http://127.0.0.1:9000 \
             -e SONAR_USER_HOME=/tmp/sonar -e SONAR_SCANNER_SKIP_JRE_PROVISIONING=true \
             -v "$PWD:/usr/src" sonarsource/sonar-scanner-cli:11 \
             -Dsonar.working.directory=/usr/src/.scannerwork "-Dsonar.scm.revision=$(git rev-parse HEAD)"
+      - name: Export the analysis Quality Gate
+        if: always()
+        run: |
+          test -s .scannerwork/report-task.txt || exit 0
+          url=http://127.0.0.1:9000
+          task="$(sed -n 's/^ceTaskId=//p' .scannerwork/report-task.txt)"
+          analysis="$(curl -fsS -u "$SONAR_TOKEN:" "$url/api/ce/task?id=$task" | jq -r '.task.analysisId // empty')"
+          test -n "$analysis" || exit 0
+          curl -fsS -u "$SONAR_TOKEN:" "$url/api/qualitygates/project_status?analysisId=$analysis" > sonar-quality-gate.json
+          jq -r '.projectStatus.conditions[] | "\(.status) \(.metricKey) \(.actualValue) / \(.errorThreshold)"' sonar-quality-gate.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -71,6 +82,7 @@ jobs:
           path: |
             .scannerwork/report-task.txt
             coverage.xml
+            sonar-quality-gate.json
       - if: failure()
         run: docker compose -f docker-compose.sonar.yml logs --tail=120
       - if: always()
