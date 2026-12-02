@@ -152,8 +152,10 @@ services:
     environment:
       DASHBOARD_TOKEN: ${DASHBOARD_TOKEN:-}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run sh scripts/bootstrap-env.sh}
-    networks: [cloud_net]
+    networks: [cloud_net, dashboard_ingress]
 networks:
+  dashboard_ingress:
+    driver: bridge
   iot_edge_net:
     driver: bridge
     internal: true
