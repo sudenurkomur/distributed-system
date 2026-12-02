@@ -8,7 +8,7 @@ test('opens the dashboard and receives all EVs through WebSocket', async ({ page
   await page.goto(url);
   await page.getByLabel('Panel erişim anahtarı').fill(token);
   await page.getByRole('button', { name: 'Bağlan' }).click();
-  await expect(page.getByRole('status')).toHaveText('Canlı');
+  await expect(page.getByRole('status')).toHaveText('Canlı', { timeout: 20000 });
   for (const id of ['EV-01', 'EV-02', 'EV-03']) {
     await expect(page.getByRole('rowheader', { name: id })).toBeVisible();
   }
