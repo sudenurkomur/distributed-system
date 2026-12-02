@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import Path
 from secrets import compare_digest
+from threading import Lock
+from time import monotonic
 
 from fastapi import FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
@@ -31,7 +33,7 @@ def database():
     )
 
 
-def snapshot():
+def read_snapshot():
     with database() as conn:
         rows = conn.execute("""
             SELECT d.device_id, d.status, d.data_source, d.last_seen_at,
@@ -55,6 +57,23 @@ def snapshot():
             WHERE issued_at = (SELECT max(issued_at) FROM allocations) AND valid_until > now()
         """).fetchone()
     return {"devices": rows, "station": {"capacity_kw": 30, **station}}
+
+
+class SnapshotCache:
+    def __init__(self):
+        self.lock = Lock()
+        self.value = None
+        self.expires = 0.0
+
+    def get(self):
+        with self.lock:
+            if self.value is None or monotonic() >= self.expires:
+                self.value = read_snapshot()
+                self.expires = monotonic() + 1.0
+            return self.value
+
+
+snapshot = SnapshotCache().get
 
 
 @app.get("/api/v1/health")
