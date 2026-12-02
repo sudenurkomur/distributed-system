@@ -67,3 +67,14 @@ Prometheus `http://localhost:9090` üzerinden API metriklerini toplar. Grafana `
 `docker compose exec -T fog-coordinator python -m apps.mqtt_probe --count 100` yerel broker üzerinden ölçülen RTT için p50/p95/p99 ve zaman aşımı oranını verir. Zaman aşımı oranı uygulama katmanına aittir.
 
 `sh scripts/experiments/fog-outage.sh distributed-system` aynı Compose projesinde Fog’u durdurur, PLC gücünün sıfıra düştüğünü kontrol eder ve ardından Fog’u başlatıp gücün geri geldiğini doğrular. Deney sırasında çalışan simülasyonda kısa bir kesinti olur.
+
+## Savunma kontrolleri
+
+`sh scripts/security/check-exposure.sh` Compose yapılandırmasındaki yayınlanan portları ve ağ izolasyonunu denetler. API, Grafana ve Prometheus portları loopback’e bağlanır. Diğer servisler host’a port açmaz.
+
+Dashboard çalışırken OWASP ZAP baseline, Compose içindeki sabit hedefe yönelik pasif bulguları raporlar. İşlem yerel demo paneline tanımlıdır.
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.security.yml \
+  --profile dashboard --profile security run --rm --no-deps zap-baseline
+```
