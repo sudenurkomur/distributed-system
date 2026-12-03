@@ -27,6 +27,24 @@ DATABASE_UNAVAILABLE = "Database unavailable"
 INVALID_CREDENTIAL = "Invalid dashboard credential"
 login_window = deque()
 login_lock = Lock()
+DASHBOARD_CSP = (
+    "default-src 'none'; script-src 'self'; style-src 'self'; "
+    "img-src 'self' data:; font-src 'self'; "
+    "connect-src 'self' ws://localhost:8080 ws://127.0.0.1:8080; "
+    "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+)
+
+
+@app.middleware("http")
+async def protect_responses(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = str(uuid4())
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    if request.url.path == "/" or request.url.path.startswith("/assets/"):
+        response.headers["Content-Security-Policy"] = DASHBOARD_CSP
+    return response
 
 
 def allow_login(peer):

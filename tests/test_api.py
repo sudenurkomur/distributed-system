@@ -73,6 +73,13 @@ class DashboardTests(TestCase):
             self.assertEqual(self.client.get("/api/v1/devices/EV-01/telemetry", headers=headers).json(), [])
             self.assertEqual(query.call_args.args[1], ("EV-01", 60))
 
+    def test_dashboard_security_headers(self):
+        response = self.client.get("/")
+        self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(response.headers["X-Frame-Options"], "DENY")
+        self.assertIn("frame-ancestors 'none'", response.headers["Content-Security-Policy"])
+        self.assertTrue(response.headers["X-Request-ID"])
+
     def test_station_metrics(self):
         response = self.client.get("/metrics")
         self.assertEqual(response.status_code, 200)
