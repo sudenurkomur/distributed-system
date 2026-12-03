@@ -107,7 +107,9 @@ class Edge:
                 return
             safe_power = min(message.allocated_power_kw, self.telemetry.requested_power_kw, 15)
             temperature = self.telemetry.temperature_c
-            thermal_cap = 3 if temperature >= 45 else 6 if temperature >= 40 else 15
+            thermal_cap = 6 if temperature >= 40 else 15
+            if temperature >= 45:
+                thermal_cap = 3
             power = min(safe_power, thermal_cap)
             expiry = min(message.valid_until, now + timedelta(seconds=10))
             result = self.command(power, expiry)

@@ -90,8 +90,8 @@ def train(rows, seed):
     fit, test = next(GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=seed).split(x, y, groups))
     models = {
         "linear": LinearRegression(),
-        "random_forest": RandomForestRegressor(n_estimators=50, min_samples_leaf=3, random_state=seed),
-        "gradient_boosting": GradientBoostingRegressor(random_state=seed),
+        "random_forest": RandomForestRegressor(n_estimators=50, min_samples_leaf=3, max_features=1.0, random_state=seed),
+        "gradient_boosting": GradientBoostingRegressor(learning_rate=0.1, random_state=seed),
     }
     folds = GroupKFold(n_splits=min(3, len(set(groups[fit]))))
     scores = {

@@ -65,7 +65,7 @@ function useExperiments(token) {
   return {experiment, scenario, setScenario, experimentBusy, runExperiment};
 }
 
-function Experiments({experiment, scenario, setScenario, experimentBusy, runExperiment}) {
+function renderExperiments({experiment, scenario, setScenario, experimentBusy, runExperiment}) {
   return <section>
       <h2>Laboratuvar deneyleri</h2>
       <label htmlFor="scenario">Senaryo</label>{' '}
@@ -173,7 +173,7 @@ function Dashboard() {
   }, [token]);
 
   return <main>
-    <header><div><p className="eyebrow">Dağıtık Sistem Laboratuvarı</p><h1>EV Şarj İstasyonu</h1></div><p className="status" role="status">{status}</p></header>
+    <header><div><p className="eyebrow">Dağıtık Sistem Laboratuvarı</p><h1>EV Şarj İstasyonu</h1></div><output className="status">{status}</output></header>
     <nav aria-label="Proje ekranları">
       <button type="button" aria-pressed={view === 'station'} onClick={() => setView('station')}>İstasyon</button>
       <a href="/grafana" target="_blank" rel="noreferrer">Grafana</a>
@@ -194,27 +194,24 @@ function Dashboard() {
         <input id="password" autoComplete="current-password" required type="password" value={account.password} onChange={event => setAccount({...account, password: event.target.value})} />
         <button>Giriş yap</button>
       </form>
-    </div> : <DashboardView
-      view={view} token={token} experiments={experiments} state={state}
-      selected={selected} history={history} loadDevice={loadDevice}
-    />}
+    </div> : renderDashboardView({view, token, experiments, state, selected, history, loadDevice})}
   </main>;
 }
 
-function DashboardView({view, token, experiments, state, selected, history, loadDevice}) {
+function renderDashboardView({view, token, experiments, state, selected, history, loadDevice}) {
   switch (view) {
     case 'security':
       return <SecurityInventory token={token} />;
     case 'model':
       return <ModelStatus token={token} />;
     case 'experiments':
-      return <Experiments {...experiments} />;
+      return renderExperiments(experiments);
     default:
-      return <StationView state={state} selected={selected} history={history} loadDevice={loadDevice} />;
+      return renderStationView({state, selected, history, loadDevice});
   }
 }
 
-function StationView({state, selected, history, loadDevice}) {
+function renderStationView({state, selected, history, loadDevice}) {
   const devices = state?.devices ?? [];
   return <>
       <section className="summary" aria-label="İstasyon özeti">
@@ -231,12 +228,18 @@ function StationView({state, selected, history, loadDevice}) {
       </section>
       {selected && <section className="details">
         <h2>{selected} geçmişi</h2>
-        {history === null ? <p>Yükleniyor…</p> : history.length === 0 ? <p>Kayıt bulunamadı.</p> : <div className="table"><table>
-          <thead><tr><th>Zaman</th><th>Voltaj</th><th>Akım</th><th>Sıcaklık</th></tr></thead>
-          <tbody>{history.map(row => <tr key={row.time}><td>{new Date(row.time).toLocaleTimeString('tr-TR')}</td><td>{format(row.voltage_v,'V')}</td><td>{format(row.current_a,'A')}</td><td>{format(row.temperature_c,'°C')}</td></tr>)}</tbody>
-        </table></div>}
+        {renderDeviceHistory(history)}
       </section>}
     </>;
+}
+
+function renderDeviceHistory(history) {
+  if (history === null) return <p>Yükleniyor…</p>;
+  if (history.length === 0) return <p>Kayıt bulunamadı.</p>;
+  return <div className="table"><table>
+          <thead><tr><th>Zaman</th><th>Voltaj</th><th>Akım</th><th>Sıcaklık</th></tr></thead>
+          <tbody>{history.map(row => <tr key={row.time}><td>{new Date(row.time).toLocaleTimeString('tr-TR')}</td><td>{format(row.voltage_v,'V')}</td><td>{format(row.current_a,'A')}</td><td>{format(row.temperature_c,'°C')}</td></tr>)}</tbody>
+        </table></div>;
 }
 
 createRoot(document.getElementById('root')).render(<Dashboard />);

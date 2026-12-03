@@ -1,5 +1,6 @@
 """Deterministic capped weighted allocation for the simulated Fog coordinator."""
 
+from math import isfinite
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -28,7 +29,8 @@ class Policy:
     def __post_init__(self):
         if not 0 < self.capacity_watts <= 30_000 or not 0 <= self.minimum_watts <= self.capacity_watts:
             raise ValueError("invalid station power limits")
-        if not 0 < self.heartbeat_timeout or not self.warning_c < self.critical_c:
+        if (not all(map(isfinite, (self.heartbeat_timeout, self.warning_c, self.critical_c)))
+                or self.heartbeat_timeout <= 0 or self.warning_c >= self.critical_c):
             raise ValueError("invalid timing or temperature thresholds")
         if len(self.weights) != 4 or any(not weight.is_finite() or weight < 0 for weight in self.weights):
             raise ValueError("four finite nonnegative priority weights required")
@@ -81,7 +83,7 @@ def distribute(caps, shares, remaining):
         quotas = {key: remaining * weight / weight_total for key, weight in active_weights.items()}
         grant = {key: min(open_caps[key], int(quota)) for key, quota in quotas.items()}
         if not sum(grant.values()):
-            key = min(open_caps, key=lambda item: (-quotas[item], item))
+            key = min(open_caps, key=lambda item, round_quotas=quotas: (-round_quotas[item], item))
             grant[key] = 1
         for key, watts in grant.items():
             awards[key] += watts
