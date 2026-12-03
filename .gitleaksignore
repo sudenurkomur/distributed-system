@@ -1,2 +1,7 @@
 884deed19a75d4cc731263aa044ff39f69ec67e1:.github/workflows/phase-1.yml:curl-auth-user:74
 884deed19a75d4cc731263aa044ff39f69ec67e1:.github/workflows/phase-1.yml:curl-auth-user:76
+
+# Historical bootstrap calls use the documented factory login on fresh, loopback-only CI containers.
+# The first authenticated call replaces it with a randomly generated administrator password.
+b6550bb70bef1d099a6b8ae8673f1cb80096989b:scripts/sonar-bootstrap.sh:curl-auth-user:19
+b7ce14d3eddfd045c9f558fc6d582927ee6e4066:scripts/sonar-bootstrap.sh:curl-auth-user:18

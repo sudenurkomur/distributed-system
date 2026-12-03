@@ -1,7 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import './style.css';
-import { ModelStatus, SecurityInventory } from './AccessScreens.jsx';
+import { ModelStatus, SecurityInventory } from './AccessScreens.tsx';
 
 const format = (value, unit) => value == null ? '—' : `${Number(value).toLocaleString('tr-TR', {maximumFractionDigits: 2})} ${unit}`;
 
