@@ -5,55 +5,11 @@ import { ModelStatus, SecurityInventory } from './AccessScreens.jsx';
 
 const format = (value, unit) => value == null ? '—' : `${Number(value).toLocaleString('tr-TR', {maximumFractionDigits: 2})} ${unit}`;
 
-function Dashboard() {
-  const [credential, setCredential] = useState('');
-  const [token, setToken] = useState('');
-  const [status, setStatus] = useState('Bağlantı bekleniyor');
-  const [state, setState] = useState(null);
-  const [role, setRole] = useState('viewer');
-  const [account, setAccount] = useState({username: '', password: ''});
-  const [selected, setSelected] = useState(null);
-  const [history, setHistory] = useState(null);
+function useExperiments(token) {
   const [experiment, setExperiment] = useState('');
   const [scenario, setScenario] = useState('baseline');
   const [experimentId, setExperimentId] = useState(null);
   const [experimentBusy, setExperimentBusy] = useState(false);
-  const [view, setView] = useState('station');
-
-  async function login(event) {
-    event.preventDefault();
-    try {
-      const response = await fetch('/api/v1/login', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(account),
-      });
-      if (!response.ok) {
-        setStatus(response.status === 429 ? 'Bir dakika sonra tekrar dene' : 'Kullanıcı adı veya parola geçersiz');
-        return;
-      }
-      const session = await response.json();
-      setRole(session.role);
-      setToken(session.access_token);
-      setAccount({username: '', password: ''});
-    } catch {
-      setStatus('Giriş servisine ulaşılamadı');
-    }
-  }
-
-  async function loadDevice(id) {
-    setSelected(id);
-    setHistory(null);
-    try {
-      const response = await fetch(`/api/v1/devices/${id}/telemetry?limit=10`, {
-        headers: {Authorization: `Bearer ${token}`},
-      });
-      if (!response.ok) throw Error('request failed');
-      setHistory(await response.json());
-    } catch {
-      setHistory([]);
-    }
-  }
 
   async function runExperiment() {
     setExperiment('Ölçülüyor…');
@@ -106,6 +62,76 @@ function Dashboard() {
     return () => {active = false; clearTimeout(timer);};
   }, [experimentId, token]);
 
+  return {experiment, scenario, setScenario, experimentBusy, runExperiment};
+}
+
+function Experiments({experiment, scenario, setScenario, experimentBusy, runExperiment}) {
+  return <section>
+      <h2>Laboratuvar deneyleri</h2>
+      <label htmlFor="scenario">Senaryo</label>{' '}
+      <select id="scenario" value={scenario} onChange={event => setScenario(event.target.value)} disabled={experimentBusy}>
+        <option value="baseline">Veritabanı RTT</option>
+        <option value="fog">Fog kesintisi</option>
+        <option value="broker">MQTT broker kesintisi</option>
+        <option value="edge">Edge-01 kesintisi</option>
+        <option value="database">Veritabanı kesintisi</option>
+        {[50, 100, 250].map(ms => <option key={ms} value={`delay-${ms}`}>Gecikme {ms} ms</option>)}
+        <option value="jitter">Jitter 20 ms</option>
+        <option value="loss-1">Paket kaybı %1</option>
+        <option value="loss-5">Paket kaybı %5</option>
+      </select>{' '}
+      <button onClick={runExperiment} disabled={experimentBusy}>Ölçümü başlat</button>
+      <p aria-live="polite">{experiment}</p>
+    </section>;
+}
+
+function Dashboard() {
+  const [credential, setCredential] = useState('');
+  const [token, setToken] = useState('');
+  const [status, setStatus] = useState('Bağlantı bekleniyor');
+  const [state, setState] = useState(null);
+  const [role, setRole] = useState('viewer');
+  const [account, setAccount] = useState({username: '', password: ''});
+  const [selected, setSelected] = useState(null);
+  const [history, setHistory] = useState(null);
+  const experiments = useExperiments(token);
+  const [view, setView] = useState('station');
+
+  async function login(event) {
+    event.preventDefault();
+    try {
+      const response = await fetch('/api/v1/login', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(account),
+      });
+      if (!response.ok) {
+        setStatus(response.status === 429 ? 'Bir dakika sonra tekrar dene' : 'Kullanıcı adı veya parola geçersiz');
+        return;
+      }
+      const session = await response.json();
+      setRole(session.role);
+      setToken(session.access_token);
+      setAccount({username: '', password: ''});
+    } catch {
+      setStatus('Giriş servisine ulaşılamadı');
+    }
+  }
+
+  async function loadDevice(id) {
+    setSelected(id);
+    setHistory(null);
+    try {
+      const response = await fetch(`/api/v1/devices/${id}/telemetry?limit=10`, {
+        headers: {Authorization: `Bearer ${token}`},
+      });
+      if (!response.ok) throw Error('request failed');
+      setHistory(await response.json());
+    } catch {
+      setHistory([]);
+    }
+  }
+
   useEffect(() => {
     if (!token) return;
     let socket, timer, active = true, wait = 1000;
@@ -146,7 +172,6 @@ function Dashboard() {
     };
   }, [token]);
 
-  const devices = state?.devices ?? [];
   return <main>
     <header><div><p className="eyebrow">Dağıtık Sistem Laboratuvarı</p><h1>EV Şarj İstasyonu</h1></div><p className="status" role="status">{status}</p></header>
     <nav aria-label="Proje ekranları">
@@ -169,23 +194,29 @@ function Dashboard() {
         <input id="password" autoComplete="current-password" required type="password" value={account.password} onChange={event => setAccount({...account, password: event.target.value})} />
         <button>Giriş yap</button>
       </form>
-    </div> : view === 'security' ? <SecurityInventory token={token} /> : view === 'model' ? <ModelStatus token={token} /> : view === 'experiments' ? <section>
-      <h2>Laboratuvar deneyleri</h2>
-      <label htmlFor="scenario">Senaryo</label>{' '}
-      <select id="scenario" value={scenario} onChange={event => setScenario(event.target.value)} disabled={experimentBusy}>
-        <option value="baseline">Veritabanı RTT</option>
-        <option value="fog">Fog kesintisi</option>
-        <option value="broker">MQTT broker kesintisi</option>
-        <option value="edge">Edge-01 kesintisi</option>
-        <option value="database">Veritabanı kesintisi</option>
-        {[50, 100, 250].map(ms => <option key={ms} value={`delay-${ms}`}>Gecikme {ms} ms</option>)}
-        <option value="jitter">Jitter 20 ms</option>
-        <option value="loss-1">Paket kaybı %1</option>
-        <option value="loss-5">Paket kaybı %5</option>
-      </select>{' '}
-      <button onClick={runExperiment} disabled={experimentBusy}>Ölçümü başlat</button>
-      <p aria-live="polite">{experiment}</p>
-    </section> : <>
+    </div> : <DashboardView
+      view={view} token={token} experiments={experiments} state={state}
+      selected={selected} history={history} loadDevice={loadDevice}
+    />}
+  </main>;
+}
+
+function DashboardView({view, token, experiments, state, selected, history, loadDevice}) {
+  switch (view) {
+    case 'security':
+      return <SecurityInventory token={token} />;
+    case 'model':
+      return <ModelStatus token={token} />;
+    case 'experiments':
+      return <Experiments {...experiments} />;
+    default:
+      return <StationView state={state} selected={selected} history={history} loadDevice={loadDevice} />;
+  }
+}
+
+function StationView({state, selected, history, loadDevice}) {
+  const devices = state?.devices ?? [];
+  return <>
       <section className="summary" aria-label="İstasyon özeti">
         <div><span>Aktif tahsis</span><strong>{format(state?.station.current_kw, 'kW')}</strong></div>
         <div><span>PLC uygulanan güç</span><strong>{format(state?.station.applied_kw, 'kW')}</strong></div>
@@ -205,8 +236,7 @@ function Dashboard() {
           <tbody>{history.map(row => <tr key={row.time}><td>{new Date(row.time).toLocaleTimeString('tr-TR')}</td><td>{format(row.voltage_v,'V')}</td><td>{format(row.current_a,'A')}</td><td>{format(row.temperature_c,'°C')}</td></tr>)}</tbody>
         </table></div>}
       </section>}
-    </>}
-  </main>;
+    </>;
 }
 
 createRoot(document.getElementById('root')).render(<Dashboard />);

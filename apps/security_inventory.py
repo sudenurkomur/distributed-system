@@ -48,17 +48,20 @@ def parse_report(report, subnet):
         address = host_address(host, subnet)
         if address is None:
             continue
-        for port in host.findall("./ports/port"):
-            if port.find("state[@state='open']") is None:
-                continue
-            number = int(port.attrib["portid"])
-            protocol = port.attrib["protocol"]
-            if not 1 <= number <= 65535 or protocol not in {"tcp", "udp"}:
-                raise ValueError("Invalid network port")
-            service_tag = port.find("service")
-            service = service_tag.get("name", "unknown") if service_tag is not None else "unknown"
-            expected = classify(number, protocol, service)
-            key = (address, number, protocol)
-            rows[key] = (address, number, protocol, service[:100], expected,
-                         "INFO" if expected else "WARNING")
+        for number, protocol, service, expected, severity in open_ports(host):
+            rows[address, number, protocol] = (address, number, protocol, service, expected, severity)
     return list(rows.values())
+
+
+def open_ports(host):
+    for port in host.findall("./ports/port"):
+        if port.find("state[@state='open']") is None:
+            continue
+        number = int(port.attrib["portid"])
+        protocol = port.attrib["protocol"]
+        if not 1 <= number <= 65535 or protocol not in {"tcp", "udp"}:
+            raise ValueError("Invalid network port")
+        service_tag = port.find("service")
+        service = service_tag.get("name", "unknown") if service_tag is not None else "unknown"
+        expected = classify(number, protocol, service)
+        yield number, protocol, service[:100], expected, ("INFO" if expected else "WARNING")
