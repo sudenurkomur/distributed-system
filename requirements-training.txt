@@ -1,2 +1,2 @@
 -r requirements-runtime.txt
-pyarrow==21.0.0
+pyarrow==23.0.1
