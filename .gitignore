@@ -17,3 +17,7 @@ frontend/test-results/
 frontend/playwright-report/
 models/nasa-soh/
 experiment-results/
+
+.lab-tls/
+.lab-tls.*/
+frontend/coverage/

@@ -17,6 +17,8 @@ python3.12 -m venv .venv
 docker compose down
 ```
 
+Kurulum, EV–Edge ve Edge–PLC HTTPS bağlantıları için yerel sertifikaları `.lab-tls/` altında üretir. Her sunucu kendi anahtarını kullanır. İstemciler laboratuvar CA sertifikasını ve sunucu adını doğrular. Daha önce kurulmuş bir ortamı güncellerken `sh scripts/bootstrap-env.sh` komutunu yeniden çalıştırıp Compose servislerini yeniden oluştur.
+
 `down` volume’ları korur. SQL başlangıç betiği yeni bir PostgreSQL volume’u ilk defa hazırlanırken uygulanır. Sonraki şema değişiklikleri sürümlü migration ile yönetilir.
 
 - [Mimari, servis sözleşmeleri ve yol haritası](docs/architecture.md)

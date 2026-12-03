@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 umask 077
+sh "$(dirname "$0")/bootstrap-lab-tls.sh"
 if [ -e .env ]; then
   printf '%s\n' '.env already exists'
   exit 0

@@ -47,6 +47,16 @@ jobs:
       - run: |
           python -m coverage run -m unittest discover -s tests -v
           python -m coverage xml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Measure frontend coverage
+        run: |
+          npm --prefix frontend ci
+          npm --prefix frontend run test:coverage
+          sed -i 's|^SF:src/|SF:frontend/src/|' frontend/coverage/lcov.info
       - name: Start isolated SonarQube
         run: |
           sudo sysctl -w vm.max_map_count=524288
@@ -82,6 +92,7 @@ jobs:
           path: |
             .scannerwork/report-task.txt
             coverage.xml
+            frontend/coverage/lcov.info
             sonar-quality-gate.json
       - if: failure()
         run: docker compose -f docker-compose.sonar.yml logs --tail=120

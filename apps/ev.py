@@ -71,7 +71,7 @@ def main():
             **source_fields(replay, profile, slot, sequence),
         )
         try:
-            post(f"http://edge-{slot}:8081/telemetry", message.model_dump(mode="json"))
+            post(f"https://edge-{slot}:8081/telemetry", message.model_dump(mode="json"))
         except OSError as error:
             print(f"Edge unavailable: {error}", flush=True)
             time.sleep(delay)

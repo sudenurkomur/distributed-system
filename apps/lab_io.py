@@ -1,8 +1,19 @@
 """Local JSON transport for EV, Edge and charger containers."""
 
+from functools import cache
 import json
+from pathlib import Path
+from ssl import PROTOCOL_TLS_SERVER, SSLContext, create_default_context
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.request import Request, urlopen
+
+
+TLS_DIRECTORY = Path("/run/lab-tls")
+
+
+@cache
+def client_context():
+    return create_default_context(cafile=str(TLS_DIRECTORY / "ca.pem"))
 
 
 def post(url, data):
@@ -11,12 +22,14 @@ def post(url, data):
         data=json.dumps(data).encode(),
         headers={"Content-Type": "application/json"},
     )
-    with urlopen(request, timeout=2) as response:
+    with urlopen(request, timeout=2, context=client_context()) as response:
         return json.load(response)
 
 
 def serve(port, routes):
     class Handler(BaseHTTPRequestHandler):
+        timeout = 3
+
         def do_GET(self):
             if self.path == "/health":
                 self.reply(200, {"status": "ok"})
@@ -28,7 +41,6 @@ def serve(port, routes):
                 self.reply(404, {})
                 return
             try:
-                self.connection.settimeout(3)
                 length = int(self.headers.get("Content-Length", 0))
                 if not 0 < length <= 8192:
                     raise ValueError("invalid body length")
@@ -47,4 +59,8 @@ def serve(port, routes):
             self.end_headers()
             self.wfile.write(body)
 
-    ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
+    context = SSLContext(PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(TLS_DIRECTORY / "server/cert.pem", TLS_DIRECTORY / "server/key.pem")
+    with ThreadingHTTPServer(("", port), Handler) as server:
+        server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
+        server.serve_forever()

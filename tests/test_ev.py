@@ -42,7 +42,7 @@ class EVTests(TestCase):
         self.assertEqual([message["sequence_number"] for message in messages], list(range(4)))
         self.assertEqual(len({message["boot_id"] for message in messages}), 1)
         self.assertEqual([call.args[0] for call in sleep.call_args_list], [1, 2, 1, 1])
-        self.assertEqual(post.call_args.args[0], "http://edge-03:8081/telemetry")
+        self.assertEqual(post.call_args.args[0], "https://edge-03:8081/telemetry")
 
     def test_invalid_source_fails_before_publishing(self):
         with patch.dict(ev.os.environ, {"EV_SLOT": "01", "EV_DATA_MODE": "unknown"}):

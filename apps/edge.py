@@ -18,7 +18,7 @@ class Edge:
     def __init__(self, slot, broker):
         self.device_id = f"EV-{slot}"
         self.edge_id = f"EDGE-{slot}"
-        self.plc = f"http://plc-simulator-{slot}:5020/command"
+        self.plc = f"https://plc-simulator-{slot}:5020/command"
         self.broker = broker
         self.lock = Lock()
         self.telemetry = None

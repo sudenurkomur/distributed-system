@@ -15,7 +15,7 @@ compose() { docker compose -p "$project" "$@"; }
 plc_power() {
   compose exec -T plc-simulator-01 python -c '
 from apps.lab_io import post
-print(float(post("http://127.0.0.1:5020/status", {})["applied_power_kw"]))'
+print(float(post("https://localhost:5020/status", {})["applied_power_kw"]))'
 }
 wait_for_power() {
   expected=$1

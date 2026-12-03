@@ -60,7 +60,9 @@ services:
     environment:
       EV_SLOT: "01"
       EV_DATA_MODE: ${EV_DATA_MODE:-synthetic}
-    volumes: ["${SOH_REPLAY_PATH:-./data/processed}:/lab/data/processed:ro"]
+    volumes:
+      - ${SOH_REPLAY_PATH:-./data/processed}:/lab/data/processed:ro
+      - ./.lab-tls/ca.pem:/run/lab-tls/ca.pem:ro
     networks: [iot_edge_net]
   edge-01:
     build: .
@@ -69,23 +71,31 @@ services:
       EV_SLOT: "01"
       MQTT_USERNAME: ${MQTT_USERNAME:-lab}
       MQTT_PASSWORD: ${MQTT_PASSWORD:?Run sh scripts/bootstrap-env.sh}
-    volumes: ["${SOH_MODELS_PATH:-./models/soh}:/lab/models/soh:ro"]
+    volumes:
+      - ${SOH_MODELS_PATH:-./models/soh}:/lab/models/soh:ro
+      - ./.lab-tls/ca.pem:/run/lab-tls/ca.pem:ro
+      - ./.lab-tls/edge-01:/run/lab-tls/server:ro
     networks: [iot_edge_net, edge_fog_net]
     healthcheck:
-      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://localhost:8081/health', timeout=2)"]
+      test: [CMD, python, -c, "from apps.lab_io import client_context; from urllib.request import urlopen; urlopen('https://localhost:8081/health', timeout=2, context=client_context())"]
   plc-simulator-01:
     build: .
     command: [apps.plc]
+    volumes:
+      - ./.lab-tls/ca.pem:/run/lab-tls/ca.pem:ro
+      - ./.lab-tls/plc-simulator-01:/run/lab-tls/server:ro
     networks: [iot_edge_net]
     healthcheck:
-      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://localhost:5020/health', timeout=2)"]
+      test: [CMD, python, -c, "from apps.lab_io import client_context; from urllib.request import urlopen; urlopen('https://localhost:5020/health', timeout=2, context=client_context())"]
   ev-simulator-02:
     build: .
     command: [apps.ev]
     environment:
       EV_SLOT: "02"
       EV_DATA_MODE: ${EV_DATA_MODE:-synthetic}
-    volumes: ["${SOH_REPLAY_PATH:-./data/processed}:/lab/data/processed:ro"]
+    volumes:
+      - ${SOH_REPLAY_PATH:-./data/processed}:/lab/data/processed:ro
+      - ./.lab-tls/ca.pem:/run/lab-tls/ca.pem:ro
     networks: [iot_edge_net]
   edge-02:
     build: .
@@ -94,23 +104,31 @@ services:
       EV_SLOT: "02"
       MQTT_USERNAME: ${MQTT_USERNAME:-lab}
       MQTT_PASSWORD: ${MQTT_PASSWORD:?Run sh scripts/bootstrap-env.sh}
-    volumes: ["${SOH_MODELS_PATH:-./models/soh}:/lab/models/soh:ro"]
+    volumes:
+      - ${SOH_MODELS_PATH:-./models/soh}:/lab/models/soh:ro
+      - ./.lab-tls/ca.pem:/run/lab-tls/ca.pem:ro
+      - ./.lab-tls/edge-02:/run/lab-tls/server:ro
     networks: [iot_edge_net, edge_fog_net]
     healthcheck:
-      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://localhost:8081/health', timeout=2)"]
+      test: [CMD, python, -c, "from apps.lab_io import client_context; from urllib.request import urlopen; urlopen('https://localhost:8081/health', timeout=2, context=client_context())"]
   plc-simulator-02:
     build: .
     command: [apps.plc]
+    volumes:
+      - ./.lab-tls/ca.pem:/run/lab-tls/ca.pem:ro
+      - ./.lab-tls/plc-simulator-02:/run/lab-tls/server:ro
     networks: [iot_edge_net]
     healthcheck:
-      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://localhost:5020/health', timeout=2)"]
+      test: [CMD, python, -c, "from apps.lab_io import client_context; from urllib.request import urlopen; urlopen('https://localhost:5020/health', timeout=2, context=client_context())"]
   ev-simulator-03:
     build: .
     command: [apps.ev]
     environment:
       EV_SLOT: "03"
       EV_DATA_MODE: ${EV_DATA_MODE:-synthetic}
-    volumes: ["${SOH_REPLAY_PATH:-./data/processed}:/lab/data/processed:ro"]
+    volumes:
+      - ${SOH_REPLAY_PATH:-./data/processed}:/lab/data/processed:ro
+      - ./.lab-tls/ca.pem:/run/lab-tls/ca.pem:ro
     networks: [iot_edge_net]
   edge-03:
     build: .
@@ -119,16 +137,22 @@ services:
       EV_SLOT: "03"
       MQTT_USERNAME: ${MQTT_USERNAME:-lab}
       MQTT_PASSWORD: ${MQTT_PASSWORD:?Run sh scripts/bootstrap-env.sh}
-    volumes: ["${SOH_MODELS_PATH:-./models/soh}:/lab/models/soh:ro"]
+    volumes:
+      - ${SOH_MODELS_PATH:-./models/soh}:/lab/models/soh:ro
+      - ./.lab-tls/ca.pem:/run/lab-tls/ca.pem:ro
+      - ./.lab-tls/edge-03:/run/lab-tls/server:ro
     networks: [iot_edge_net, edge_fog_net]
     healthcheck:
-      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://localhost:8081/health', timeout=2)"]
+      test: [CMD, python, -c, "from apps.lab_io import client_context; from urllib.request import urlopen; urlopen('https://localhost:8081/health', timeout=2, context=client_context())"]
   plc-simulator-03:
     build: .
     command: [apps.plc]
+    volumes:
+      - ./.lab-tls/ca.pem:/run/lab-tls/ca.pem:ro
+      - ./.lab-tls/plc-simulator-03:/run/lab-tls/server:ro
     networks: [iot_edge_net]
     healthcheck:
-      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://localhost:5020/health', timeout=2)"]
+      test: [CMD, python, -c, "from apps.lab_io import client_context; from urllib.request import urlopen; urlopen('https://localhost:5020/health', timeout=2, context=client_context())"]
   fog-coordinator:
     build: .
     command: [apps.fog]
