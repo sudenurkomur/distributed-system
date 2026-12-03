@@ -124,7 +124,7 @@ class Fog:
             if not message.is_valid_at(datetime.now(timezone.utc)):
                 break
             info = self.client.publish(
-                f"fog/allocation/{message.device_id}", message.model_dump_json(), qos=1
+                f"fog/allocation/{message.device_id}", message.model_dump_json(exclude_none=True), qos=1
             )
             if info.rc != mqtt.MQTT_ERR_SUCCESS:
                 break
