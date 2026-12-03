@@ -1,6 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import './style.css';
+import { ModelStatus, SecurityInventory } from './AccessScreens.jsx';
 
 const format = (value, unit) => value == null ? '—' : `${Number(value).toLocaleString('tr-TR', {maximumFractionDigits: 2})} ${unit}`;
 
@@ -112,6 +113,8 @@ function Dashboard() {
     <nav aria-label="Proje ekranları">
       <button type="button" aria-pressed={view === 'station'} onClick={() => setView('station')}>İstasyon</button>
       <a href="/grafana" target="_blank" rel="noreferrer">Grafana</a>
+      {token && <button aria-pressed={view === 'model'} onClick={() => setView('model')}>SOH modeli</button>}
+      {token && role === 'admin' && <button aria-pressed={view === 'security'} onClick={() => setView('security')}>Güvenlik</button>}
       {token && ['admin', 'operator'].includes(role) && <button aria-pressed={view === 'experiments'} onClick={() => setView('experiments')}>Deneyler</button>}
       {token && <button type="button" onClick={() => {setToken(''); setState(null); setRole('viewer'); setView('station'); setStatus('Bağlantı bekleniyor');}}>Oturumu kapat</button>}
     </nav>
@@ -127,7 +130,7 @@ function Dashboard() {
         <input id="password" autoComplete="current-password" required type="password" value={account.password} onChange={event => setAccount({...account, password: event.target.value})} />
         <button>Giriş yap</button>
       </form>
-    </div> : view === 'experiments' ? <section>
+    </div> : view === 'security' ? <SecurityInventory token={token} /> : view === 'model' ? <ModelStatus token={token} /> : view === 'experiments' ? <section>
       <h2>Veritabanı bağlantı ölçümü</h2>
       <button onClick={runBaseline}>Ölçümü başlat</button>
       <p aria-live="polite">{experiment}</p>

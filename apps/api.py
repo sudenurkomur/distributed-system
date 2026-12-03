@@ -20,6 +20,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 from apps.auth import Role, authenticate, credential_role
+from apps.security_inventory import MAX_REPORT_BYTES, allowed_subnet, parse_report
 
 app = FastAPI(title="EV Edge Fog Lab")
 DATABASE_UNAVAILABLE = "Database unavailable"
@@ -257,6 +258,52 @@ def start_baseline():
 def security_scans(limit: int = Query(60, ge=1, le=300)):
     return query_rows("""SELECT scan_id, target_subnet::text, started_at, ended_at, status
         FROM security_scans ORDER BY started_at DESC LIMIT %s""", (limit,))
+
+
+@app.get("/api/v1/security/scans/{scan_id}", dependencies=[Depends(admin)])
+def security_scan(scan_id: UUID):
+    scans = query_rows("""SELECT scan_id, target_subnet::text, started_at, ended_at, status
+        FROM security_scans WHERE scan_id=%s""", (scan_id,))
+    if not scans:
+        raise HTTPException(status_code=404, detail="Unknown report")
+    findings = query_rows("""SELECT host::text, port, protocol, service, expected, severity
+        FROM security_findings WHERE scan_id=%s ORDER BY host, port""", (scan_id,))
+    return {**scans[0], "findings": findings}
+
+
+def save_inventory(subnet, report):
+    try:
+        findings = parse_report(report, subnet)
+    except (ValueError, KeyError) as error:
+        raise HTTPException(status_code=422, detail="Invalid or out-of-scope Nmap report") from error
+    scan_id = uuid4()
+    try:
+        with database(read_only=False) as conn:
+            conn.execute("""INSERT INTO security_scans
+                (scan_id, target_subnet, started_at, ended_at, status)
+                VALUES (%s, %s, now(), now(), 'IMPORTED')""", (scan_id, str(subnet)))
+            with conn.cursor() as cursor:
+                cursor.executemany("""INSERT INTO security_findings
+                    (scan_id, host, port, protocol, service, expected, severity)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+                    [(scan_id, *row) for row in findings])
+    except psycopg.Error as error:
+        raise HTTPException(status_code=503, detail=DATABASE_UNAVAILABLE) from error
+    return {"scan_id": scan_id, "findings_count": len(findings)}
+
+
+@app.post("/api/v1/security/scans/import", dependencies=[Depends(admin)], status_code=201)
+async def import_security_report(request: Request, target_subnet: str = Query(max_length=32)):
+    try:
+        subnet = allowed_subnet(target_subnet, os.environ.get("SCAN_ALLOWED_SUBNETS", ""))
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail="Subnet outside configured lab scope") from error
+    report = bytearray()
+    async for chunk in request.stream():
+        if len(report) + len(chunk) > MAX_REPORT_BYTES:
+            raise HTTPException(status_code=413, detail="Report exceeds 1 MiB")
+        report.extend(chunk)
+    return await asyncio.to_thread(save_inventory, subnet, bytes(report))
 
 
 @app.get("/api/v1/model/status", dependencies=[Depends(viewer)])

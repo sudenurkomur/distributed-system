@@ -25,3 +25,4 @@ nav button[aria-pressed="true"] {background:#00694f;color:white}
 .login-options form:nth-child(2) {display:grid;gap:8px}
 .device-link {background:transparent;border:0;color:#005b45;padding:0;text-decoration:underline}
 .details {margin-top:24px}
+.inventory-form {display:grid;gap:8px;margin-bottom:20px}

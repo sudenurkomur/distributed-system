@@ -104,3 +104,5 @@ Ağ profillerinin gerçek MQTT RTT sonuçlarını CSV, JSON ve Markdown'a çıka
 docker compose -f docker-compose.yml -f docker-compose.experiments.yml --profile experiments build netem
 python3 scripts/experiments/rtt-report.py --preset baseline delay-50 --probes 10
 ```
+
+Güvenlik ekranı, yerel ağ için önceden alınmış Nmap XML envanterini admin rolüyle içe alır. `SCAN_ALLOWED_SUBNETS` ortam değişkeninde yalnızca bu Compose labına ait özel IPv4 ağlarını tanımla. Dosyadaki adresler seçilen ağın dışındaysa rapor reddedilir. Bilinen MQTT, Edge ve PLC servisleri izin listesiyle karşılaştırılır.
