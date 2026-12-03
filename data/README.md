@@ -21,3 +21,15 @@ Bu aşamada `BATTERY_DATASET_REPLAY` mevcut MQTT ve SQL sözleşmelerinde NASA v
 NASA'nın birincil arşivi erişim hatası verirse [RUL-Mamba araştırma arşivinin sabit sürümündeki dört MAT dosyası](https://github.com/USTC-AI4EEE/RUL-Mamba/tree/54d21ba8fc22dadbee9e709e6065f36214f02918/Data/NASA_Data) kullanılabilir. Arşiv üçüncü taraf kopyasıdır. Git LFS işaretçisindeki SHA-256 değerleri indirilen dosyayla karşılaştırılmalıdır. Yerel doğrulamada B0005, B0006, B0007 ve B0018 dosyaları kullanıldı. Bunlar Git deposuna eklenmez.
 
 NASA modunda eğitim, döngü başına en erken ölçümü ayrıca `data/processed/nasa-replay.json` dosyasına yazar. Replay için NASA modelini ayrı bir klasöre eğitip `EV_DATA_MODE=nasa`, `SOH_MODELS_PATH=./models/nasa-soh` tanımla ve Compose'u başlat. Üç EV, B0005, B0006 ve B0018 örneklerini kullanır. Ölçüm verisi NASA kaydından gelir. Şarj gücü talepleri simülasyona aittir, SOC deşarj başlangıcı için %100 varsayılır. Mevcut eğitimde ayrılan B0006 bataryası için doğrusal baseline MAE 10,97 yüzde puanı, R² 0,007 idi. Bu ölçüm modelin gerçek veride genelleme kabiliyetinin sınırlı olduğunu gösterir.
+
+Üçüncü taraf arşiviyle tekrarlanabilir eğitim ve replay paketi üretimi:
+
+```sh
+sh scripts/data/fetch-nasa-mat.sh
+SOH_MODELS_PATH=./models/nasa-soh docker compose --profile training run --rm --build cloud-analytics apps.train_soh \
+  --mode nasa --raw data/raw/nasa --models models/soh --git-sha "$(git rev-parse HEAD)" \
+  --dataset-origin 'https://github.com/USTC-AI4EEE/RUL-Mamba/tree/54d21ba8fc22dadbee9e709e6065f36214f02918/Data/NASA_Data'
+```
+
+Compose eğitim servisi model klasörünü `/lab/models/soh` altında bağlar. Konteynerde üretilen modeli host klasöründe saklamak için eğitim komutunda
+`SOH_MODELS_PATH=./models/nasa-soh` ayarla ve CLI'da `--models models/soh` kullan.
