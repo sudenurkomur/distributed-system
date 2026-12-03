@@ -12,7 +12,7 @@ async function read(token, url, options = {}) {
   return result.json();
 }
 
-export function SecurityInventory({ token }: { token: string }) {
+export function SecurityInventory({ token }: Readonly<{ token: string }>) {
   const [reports, setReports] = useState([]);
   const [report, setReport] = useState(null);
   const [error, setError] = useState('');
@@ -102,7 +102,7 @@ export function SecurityInventory({ token }: { token: string }) {
   </section>;
 }
 
-export function ModelStatus({ token }: { token: string }) {
+export function ModelStatus({ token }: Readonly<{ token: string }>) {
   const [model, setModel] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
