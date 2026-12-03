@@ -20,6 +20,8 @@ from prometheus_client import CollectorRegistry, Gauge, generate_latest
 import psycopg
 from psycopg.rows import dict_row
 from redis import Redis, RedisError
+from redis.backoff import NoBackoff
+from redis.retry import Retry
 
 from apps.auth import Role, authenticate, credential_role
 from apps.security_inventory import MAX_REPORT_BYTES, allowed_subnet, parse_report
@@ -177,7 +179,7 @@ class SnapshotCache:
 
 cache_password = os.environ.get("REDIS_PASSWORD")
 shared_cache = Redis(host="redis", password=cache_password, socket_connect_timeout=0.15,
-                     socket_timeout=0.15, retry_on_timeout=False) if cache_password else None
+                     socket_timeout=0.15, retry=Retry(NoBackoff(), 0)) if cache_password else None
 snapshot = SnapshotCache(shared_cache).get
 
 

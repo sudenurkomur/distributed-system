@@ -44,11 +44,15 @@ def inspect_network(project, network, allowed):
             continue
         address = IPv4Interface(item["IPv4Address"])
         ports = set()
+        readable = False
         for table in ("/proc/net/tcp", "/proc/net/tcp6"):
             result = subprocess.run(["docker", "exec", container, "cat", table],
                                     capture_output=True, text=True, timeout=8)
             if result.returncode == 0:
+                readable = True
                 ports.update(tcp_listeners(result.stdout))
+        if not readable:
+            raise RuntimeError(f"Unable to read listeners for {service}")
         by_subnet.setdefault(str(address.network), []).extend({
             "host": str(address.ip), "port": port, "service": service.removesuffix("-1"),
             "expected": port == allowed[service],
@@ -62,6 +66,7 @@ def refresh(project, query):
         for subnet, findings in inspect_network(project, network, allowed).items():
             identity = str(uuid4())
             query(project, """
+                BEGIN;
                 INSERT INTO security_scans (scan_id, target_subnet, started_at, ended_at, status)
                 VALUES (:'id'::uuid, :'subnet'::cidr, now(), now(), 'LOCAL_LISTENERS');
                 INSERT INTO security_findings (scan_id, host, port, protocol, service, expected, severity)
@@ -69,6 +74,7 @@ def refresh(project, query):
                        CASE WHEN row.expected THEN 'INFO' ELSE 'WARNING' END
                 FROM jsonb_to_recordset(:'findings'::jsonb)
                      AS row(host text, port int, service text, expected boolean);
+                COMMIT;
             """, id=identity, subnet=subnet, findings=json.dumps(findings))
             reports.append({"scan_id": identity, "findings_count": len(findings)})
     return {"reports": reports}
