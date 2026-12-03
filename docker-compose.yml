@@ -59,6 +59,8 @@ services:
     command: [apps.ev]
     environment:
       EV_SLOT: "01"
+      EV_DATA_MODE: ${EV_DATA_MODE:-synthetic}
+    volumes: ["${SOH_REPLAY_PATH:-./data/processed}:/lab/data/processed:ro"]
     networks: [iot_edge_net]
   edge-01:
     build: .
@@ -82,6 +84,8 @@ services:
     command: [apps.ev]
     environment:
       EV_SLOT: "02"
+      EV_DATA_MODE: ${EV_DATA_MODE:-synthetic}
+    volumes: ["${SOH_REPLAY_PATH:-./data/processed}:/lab/data/processed:ro"]
     networks: [iot_edge_net]
   edge-02:
     build: .
@@ -105,6 +109,8 @@ services:
     command: [apps.ev]
     environment:
       EV_SLOT: "03"
+      EV_DATA_MODE: ${EV_DATA_MODE:-synthetic}
+    volumes: ["${SOH_REPLAY_PATH:-./data/processed}:/lab/data/processed:ro"]
     networks: [iot_edge_net]
   edge-03:
     build: .

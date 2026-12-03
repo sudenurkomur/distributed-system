@@ -70,12 +70,18 @@ def nasa_rows(raw, nominal):
                                nominal_capacity_ah=nominal, data_source=NASA)
 
 
+def first_samples(rows):
+    by_cycle = {}
+    for row in rows:
+        key = (row["battery_id"], row["cycle_index"])
+        if key not in by_cycle or row["elapsed_time_s"] < by_cycle[key]["elapsed_time_s"]:
+            by_cycle[key] = row
+    return sorted(by_cycle.values(), key=lambda row: (row["battery_id"], row["cycle_index"]))
+
+
 def train(rows, seed):
     # Use one measurement per cycle and keep all cycles of each battery on one side.
-    examples = {}
-    for row in rows:
-        examples.setdefault((row["battery_id"], row["cycle_index"]), row)
-    rows = list(examples.values())
+    rows = first_samples(rows)
     groups = np.array([row["battery_id"] for row in rows])
     if len(set(groups)) < 4:
         raise ValueError("training requires at least four distinct batteries")
@@ -103,6 +109,16 @@ def train(rows, seed):
     return models[best], best, metrics, sorted(set(groups[fit])), sorted(set(groups[test]))
 
 
+def write_replay(directory, samples):
+    output = directory / "nasa-replay.json"
+    temp = directory / f".nasa-replay-{uuid4().hex}.json"
+    by_battery = {}
+    for sample in samples:
+        by_battery.setdefault(sample["battery_id"], []).append(sample)
+    temp.write_text(json.dumps(by_battery, allow_nan=False) + "\n")
+    temp.replace(output)
+
+
 def main():
     cli = argparse.ArgumentParser()
     cli.add_argument("--mode", choices=["synthetic", "nasa"], default="synthetic")
@@ -110,6 +126,7 @@ def main():
     cli.add_argument("--processed", type=Path, default=Path("data/processed"))
     cli.add_argument("--models", type=Path, default=Path("models/soh"))
     cli.add_argument("--git-sha", required=True)
+    cli.add_argument("--dataset-origin", default="")
     cli.add_argument("--seed", type=int, default=42)
     cli.add_argument("--nominal-capacity", type=float, default=2.0)
     args = cli.parse_args()
@@ -119,6 +136,8 @@ def main():
     model, selected, metrics, fit, test = train(rows, args.seed)
     args.processed.mkdir(parents=True, exist_ok=True)
     pq.write_table(pa.Table.from_pylist(rows), args.processed / f"{args.mode}.parquet")
+    if args.mode == "nasa":
+        write_replay(args.processed, first_samples(rows))
     version = uuid4().hex
     destination = args.models / version
     destination.mkdir(parents=True)
@@ -128,6 +147,8 @@ def main():
                     strategy="Grouped holdout by battery; grouped CV for model selection",
                     train_batteries=fit, test_batteries=test, estimator=selected,
                     metrics=metrics[selected], git_commit_sha=args.git_sha, seed=args.seed)
+    if args.dataset_origin:
+        metadata["dataset_origin"] = args.dataset_origin
     for filename, value in [("metadata.json", metadata), ("metrics.json", metrics),
                             ("feature_schema.json", {"features": FEATURES})]:
         (destination / filename).write_text(json.dumps(value, indent=2, allow_nan=False) + "\n")
