@@ -303,6 +303,15 @@ LabScenario = Literal["fog", "broker", "edge", "database", "delay-50", "delay-10
 
 @app.post("/api/v1/experiments/{scenario}/start", dependencies=[Depends(operator)], status_code=202)
 def queue_experiment(scenario: LabScenario):
+    return queue_job(scenario)
+
+
+@app.post("/api/v1/security/inventory/refresh", dependencies=[Depends(admin)], status_code=202)
+def refresh_security_inventory():
+    return queue_job("inventory")
+
+
+def queue_job(scenario):
     if os.environ.get("LAB_EXPERIMENT_WORKER") != "enabled":
         raise HTTPException(status_code=503, detail="Yerel deney çalıştırıcısı kapalı")
     experiment_id = uuid4()

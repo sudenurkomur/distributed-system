@@ -34,6 +34,29 @@ export function SecurityInventory({ token }) {
     }
   }
 
+  async function refreshListeners() {
+    setError('');
+    setBusy(true);
+    try {
+      const job = await read(token, '/api/v1/security/inventory/refresh', { method: 'POST' });
+      for (let attempt = 0; attempt < 30; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        const result = await read(token, `/api/v1/experiments/${job.experiment_id}`);
+        if (result.status === 'FAILED') throw Error('Envanter alınamadı');
+        if (result.status === 'COMPLETED') {
+          await refresh();
+          if (result.parameters.reports?.length) await open(result.parameters.reports[0].scan_id);
+          return;
+        }
+      }
+      setError('Envanter hâlâ sırada. Rapor geçmişi daha sonra güncellenecek.');
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(event) {
     event.preventDefault();
     setError('');
@@ -54,6 +77,7 @@ export function SecurityInventory({ token }) {
 
   return <section>
     <h2>Güvenlik envanteri</h2>
+    <button disabled={busy} onClick={refreshListeners}>Yerel Docker envanterini yenile</button>
     <form onSubmit={submit} className="inventory-form">
       <label htmlFor="subnet">İzinli laboratuvar ağı (IPv4 CIDR)</label>
       <input id="subnet" value={subnet} onChange={event => setSubnet(event.target.value)} required />

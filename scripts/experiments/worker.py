@@ -8,6 +8,8 @@ import sys
 from time import sleep
 from uuid import UUID
 
+from inventory import refresh
+
 PROFILES = {"delay-50", "delay-100", "delay-250", "jitter", "loss-1", "loss-5"}
 SERVICES = {"fog": "fog-coordinator", "broker": "mqtt-broker", "edge": "edge-01", "database": "timescaledb"}
 ROOT = Path(__file__).resolve().parents[2]
@@ -37,6 +39,8 @@ def claim(project):
 def execute(project, job):
     scenario = job["scenario"]
     identity = str(UUID(job["id"]))
+    if scenario == "inventory":
+        return refresh(project, query)
     output = ROOT / "experiment-results" / identity
     if scenario in SERVICES:
         command = ["sh", "scripts/experiments/failure.sh", project, scenario]
@@ -70,7 +74,7 @@ def run(project, once=False):
             if job:
                 try:
                     result = execute(project, job)
-                except (ValueError, OSError, subprocess.SubprocessError) as error:
+                except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as error:
                     finish(project, job, "FAILED", {"error": type(error).__name__})
                 else:
                     finish(project, job, "COMPLETED", result)

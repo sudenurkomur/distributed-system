@@ -120,3 +120,7 @@ karşılık gelen tahsisi doğrular ve p95 gidiş-dönüş süresini ölçer.
 Komut gecikmesi için Fog, PLC onayı geldiğinde Edge'in telemetriyi aldığı zamandan ve Fog'un tahsisi
 çıkardığı zamandan itibaren geçen süreleri kaydeder. Bu süreler aynı Docker hostunun saatini kullanır.
 Dashboard anlık görünümü Redis'te kısa süre paylaşır. Redis erişilemezse API PostgreSQL'den okumayı sürdürür.
+
+Admin, Güvenlik ekranından yerel Docker envanterini de yenileyebilir. Deney işçisi sadece bu
+projenin iç ağlarındaki bilinen Edge, PLC ve MQTT konteynerlerinin Linux dinleyici tablolarını okur.
+Kayıtlar `LOCAL_LISTENERS` olarak işaretlenir. Nmap XML içe aktarma yolu kendi rapor geçmişini korur.
