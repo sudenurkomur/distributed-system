@@ -18,6 +18,7 @@ TOPICS: dict[str, Topic] = {
     "status": ("ev/{device_id}/status", 1, True),
     "heartbeat": ("ev/{device_id}/heartbeat", 0, False),
     "allocation": ("fog/allocation/{device_id}", 1, False),
+    "applied": ("ev/{device_id}/applied", 1, False),
     "command": ("fog/command/{device_id}", 2, False),
     "event": ("system/events", 1, False),
     "dead_letter": ("system/dead-letter", 1, False),
@@ -105,6 +106,11 @@ class Allocation(Message):
 
     def is_valid_at(self, now: datetime) -> bool:
         return self.issued_at <= now < self.valid_until
+
+
+class AppliedPower(DeviceMessage):
+    allocation_id: UUID
+    applied_power_kw: Annotated[Decimal, Field(ge=0, le=15, allow_inf_nan=False)]
 
 
 class StopCommand(Message):

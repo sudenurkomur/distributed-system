@@ -99,22 +99,24 @@ def read_snapshot():
         rows = conn.execute("""
             SELECT d.device_id, CASE WHEN d.last_seen_at < now() - interval '10 seconds'
                        THEN 'OFFLINE' ELSE d.status END AS status, d.data_source, d.last_seen_at,
-                   t.soc_percent, t.soh_percent, t.temperature_c,
+                   t.soc_percent, t.soh_percent, t.temperature_c, t.requested_power_kw,
+                   CASE WHEN a.valid_until > now() THEN a.applied_power_kw ELSE 0 END AS applied_power_kw,
                    CASE WHEN a.valid_until > now() THEN a.allocated_power_kw ELSE 0 END AS allocated_power_kw,
                    a.valid_until
             FROM devices d
             LEFT JOIN LATERAL (
-                SELECT soc_percent, soh_percent, temperature_c
+                SELECT soc_percent, soh_percent, temperature_c, requested_power_kw
                 FROM telemetry WHERE device_id = d.device_id ORDER BY time DESC LIMIT 1
             ) t ON true
             LEFT JOIN LATERAL (
-                SELECT allocated_power_kw, valid_until FROM allocations
+                SELECT allocated_power_kw, applied_power_kw, valid_until FROM allocations
                 WHERE device_id = d.device_id ORDER BY issued_at DESC LIMIT 1
             ) a ON true
             ORDER BY d.device_id
         """).fetchall()
         station = conn.execute("""
-            SELECT COALESCE(sum(allocated_power_kw), 0) AS current_kw
+            SELECT COALESCE(sum(allocated_power_kw), 0) AS current_kw,
+                   COALESCE(sum(applied_power_kw), 0) AS applied_kw
             FROM allocations
             WHERE issued_at = (SELECT max(issued_at) FROM allocations) AND valid_until > now()
         """).fetchone()
@@ -193,7 +195,7 @@ def telemetry(device_id: str, limit: int = Query(60, ge=1, le=300)):
 @app.get("/api/v1/devices/{device_id}/allocations", dependencies=[Depends(viewer)])
 def device_allocations(device_id: str, limit: int = Query(60, ge=1, le=300)):
     device(device_id)
-    return query_rows("""SELECT allocation_id, issued_at, valid_until, allocated_power_kw, reason_codes
+    return query_rows("""SELECT allocation_id, issued_at, valid_until, allocated_power_kw, applied_power_kw, reason_codes
         FROM allocations WHERE device_id=%s ORDER BY issued_at DESC LIMIT %s""", (device_id, limit))
 
 
@@ -204,7 +206,7 @@ def station():
 
 @app.get("/api/v1/station/allocations", dependencies=[Depends(viewer)])
 def station_allocations(limit: int = Query(60, ge=1, le=300)):
-    return query_rows("""SELECT device_id, issued_at, valid_until, allocated_power_kw, reason_codes
+    return query_rows("""SELECT device_id, issued_at, valid_until, allocated_power_kw, applied_power_kw, reason_codes
         FROM allocations ORDER BY issued_at DESC LIMIT %s""", (limit,))
 
 
@@ -357,15 +359,18 @@ def metrics():
     station = state["station"]
     Gauge("station_capacity_kw", "Station capacity", registry=registry).set(station["capacity_kw"])
     Gauge("station_allocated_power_kw", "Unexpired station allocation", registry=registry).set(station["current_kw"])
+    Gauge("station_applied_power_kw", "Applied power acknowledged by PLC", registry=registry).set(station.get("applied_kw", 0))
     for metric, field in [
         ("ev_soc_percent", "soc_percent"),
         ("ev_soh_percent", "soh_percent"),
         ("ev_temperature_celsius", "temperature_c"),
         ("ev_allocated_power_kw", "allocated_power_kw"),
+        ("ev_requested_power_kw", "requested_power_kw"),
+        ("ev_applied_power_kw", "applied_power_kw"),
     ]:
         gauge = Gauge(metric, field, ["device_id"], registry=registry)
         for device in state["devices"]:
-            if device[field] is not None:
+            if device.get(field) is not None:
                 gauge.labels(device_id=device["device_id"]).set(device[field])
     online = Gauge("ev_online", "EV telemetry is fresh", ["device_id"], registry=registry)
     for device in state["devices"]:

@@ -2,7 +2,7 @@
   "uid": "ev-lab",
   "title": "EV Şarj Laboratuvarı",
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "refresh": "5s",
   "time": {
     "from": "now-5m",
@@ -33,6 +33,11 @@
           "expr": "station_capacity_kw",
           "refId": "B",
           "legendFormat": "30 kW limit"
+        },
+        {
+          "expr": "station_applied_power_kw",
+          "refId": "C",
+          "legendFormat": "PLC uygulanan güç"
         }
       ],
       "fieldConfig": {
@@ -173,6 +178,11 @@
           "expr": "ev_allocated_power_kw",
           "refId": "A",
           "legendFormat": "{{device_id}}"
+        },
+        {
+          "expr": "ev_applied_power_kw",
+          "refId": "B",
+          "legendFormat": "{{device_id}} · PLC"
         }
       ],
       "fieldConfig": {

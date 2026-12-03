@@ -12,7 +12,7 @@ import psycopg
 from pydantic import ValidationError
 
 from apps.allocation import Candidate, allocate
-from packages.mqtt_contracts import Allocation, Telemetry
+from packages.mqtt_contracts import Allocation, AppliedPower, Telemetry
 
 CYCLE_SECONDS = 5
 COMMAND_TTL = 4
@@ -39,6 +39,28 @@ class Fog:
             existing = self.samples.get(message.device_id)
             if existing is None or message.timestamp_utc > existing.timestamp_utc:
                 self.samples[message.device_id] = message
+
+    def receive(self, client, userdata, packet):
+        if packet.topic.endswith("/telemetry"):
+            self.ingest(client, userdata, packet)
+            return
+        if packet.retain:
+            return
+        try:
+            receipt = AppliedPower.model_validate_json(packet.payload)
+            if packet.topic == f"ev/{receipt.device_id}/applied":
+                self.persist_receipt(receipt)
+        except (ValidationError, psycopg.Error) as error:
+            print(f"Fog receipt rejected: {type(error).__name__}", flush=True)
+
+    @staticmethod
+    def persist_receipt(receipt):
+        with lab_database() as conn:
+            conn.execute("""UPDATE allocations SET applied_power_kw=%s
+                WHERE allocation_id=%s AND device_id=%s AND applied_power_kw IS NULL
+                AND %s BETWEEN issued_at AND valid_until AND %s <= allocated_power_kw""",
+                (receipt.applied_power_kw, receipt.allocation_id, receipt.device_id,
+                 receipt.timestamp_utc, receipt.applied_power_kw))
 
     def cycle(self):
         with self.lock:
@@ -92,11 +114,7 @@ class Fog:
 
     @staticmethod
     def persist(messages, decisions, samples):
-        with psycopg.connect(
-            host="timescaledb", dbname="ev_lab", user="ev_lab",
-            password=os.environ["POSTGRES_PASSWORD"], connect_timeout=2,
-            options="-c statement_timeout=2000",
-        ) as connection, connection.cursor() as cursor:
+        with lab_database() as connection, connection.cursor() as cursor:
             for message in messages:
                 sample = samples[message.device_id]
                 cursor.execute(
@@ -104,7 +122,8 @@ class Fog:
                        (device_id, device_type, edge_id, status, data_source, last_seen_at)
                        VALUES (%s, %s, %s, %s, %s, %s)
                        ON CONFLICT (device_id) DO UPDATE SET
-                       status = EXCLUDED.status, last_seen_at = EXCLUDED.last_seen_at
+                       status = EXCLUDED.status, last_seen_at = EXCLUDED.last_seen_at,
+                       data_source = EXCLUDED.data_source
                        WHERE devices.last_seen_at <= EXCLUDED.last_seen_at""",
                     (sample.device_id, sample.device_type, sample.edge_id, sample.charging_state.value,
                      sample.data_source, sample.timestamp_utc),
@@ -131,6 +150,14 @@ class Fog:
                 )
 
 
+def lab_database():
+    return psycopg.connect(
+        host="timescaledb", dbname="ev_lab", user="ev_lab",
+        password=os.environ["POSTGRES_PASSWORD"], connect_timeout=2,
+        options="-c statement_timeout=2000",
+    )
+
+
 def main():
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="fog-coordinator")
     client.username_pw_set(os.environ["MQTT_USERNAME"], os.environ["MQTT_PASSWORD"])
@@ -139,10 +166,10 @@ def main():
 
     def connected(broker, _userdata, _flags, reason_code, _properties):
         if not reason_code.is_failure:
-            broker.subscribe("ev/+/telemetry", qos=1)
+            broker.subscribe([("ev/+/telemetry", 1), ("ev/+/applied", 1)])
 
     client.on_connect = connected
-    client.on_message = fog.ingest
+    client.on_message = fog.receive
     client.connect_async("mqtt-broker", 1883, keepalive=15)
     client.loop_start()
     while True:

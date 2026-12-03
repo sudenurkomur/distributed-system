@@ -137,13 +137,14 @@ function Dashboard() {
     </section> : <>
       <section className="summary" aria-label="İstasyon özeti">
         <div><span>Aktif tahsis</span><strong>{format(state?.station.current_kw, 'kW')}</strong></div>
+        <div><span>PLC uygulanan güç</span><strong>{format(state?.station.applied_kw, 'kW')}</strong></div>
         <div><span>İstasyon limiti</span><strong>{format(state?.station.capacity_kw, 'kW')}</strong></div>
         <div><span>Kayıtlı araç</span><strong>{devices.length}</strong></div>
       </section>
       <section><h2>Araç telemetrisi</h2>
         <div className="table"><table>
-          <thead><tr>{['Araç', 'Durum', 'SOC', 'SOH', 'Sıcaklık', 'Tahsis', 'Kaynak'].map(label => <th key={label}>{label}</th>)}</tr></thead>
-          <tbody>{devices.map(device => <tr key={device.device_id}><th scope="row"><button className="device-link" onClick={() => loadDevice(device.device_id)}>{device.device_id}</button></th><td>{device.status}</td><td>{format(device.soc_percent, '%')}</td><td>{format(device.soh_percent, '%')}</td><td>{format(device.temperature_c, '°C')}</td><td>{format(device.allocated_power_kw, 'kW')}</td><td>{device.data_source}</td></tr>)}</tbody>
+          <thead><tr>{['Araç', 'Durum', 'SOC', 'SOH', 'Sıcaklık', 'Talep', 'Tahsis', 'Uygulanan', 'Kaynak'].map(label => <th key={label}>{label}</th>)}</tr></thead>
+          <tbody>{devices.map(device => <tr key={device.device_id}><th scope="row"><button className="device-link" onClick={() => loadDevice(device.device_id)}>{device.device_id}</button></th><td>{device.status}</td><td>{format(device.soc_percent, '%')}</td><td>{format(device.soh_percent, '%')}</td><td>{format(device.temperature_c, '°C')}</td><td>{format(device.requested_power_kw, 'kW')}</td><td>{format(device.allocated_power_kw, 'kW')}</td><td>{format(device.applied_power_kw, 'kW')}</td><td>{device.data_source}</td></tr>)}</tbody>
         </table></div>
       </section>
       {selected && <section className="details">

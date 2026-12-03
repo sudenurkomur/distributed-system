@@ -11,7 +11,7 @@ from pydantic import ValidationError
 
 from apps.lab_io import post, serve
 from apps.soh import Estimator
-from packages.mqtt_contracts import Allocation, StopCommand, SystemEvent, Telemetry
+from packages.mqtt_contracts import Allocation, AppliedPower, StopCommand, SystemEvent, Telemetry
 
 
 class Edge:
@@ -118,6 +118,10 @@ class Edge:
                 self.event("LOCAL_THERMAL_DERATING", message.correlation_id)
             self.seen.append(message.allocation_id)
             self.last_issued = message.issued_at
+            receipt = AppliedPower(schema_version="1.0", correlation_id=message.correlation_id,
+                                   device_id=self.device_id, timestamp_utc=datetime.now(timezone.utc),
+                                   allocation_id=message.allocation_id, applied_power_kw=result["applied_power_kw"])
+            self.broker.publish(f"ev/{self.device_id}/applied", receipt.model_dump_json(), qos=1)
 
     def stop(self, payload):
         message = StopCommand.model_validate_json(payload)

@@ -98,3 +98,5 @@ Heartbeat kaybı sonraki heartbeat ile telafi edilir. QoS 2 STOP teslimatındaki
 | [#8](https://github.com/sudenurkomur/distributed-system/issues/8) | Savunma kontrolleri |
 | [#9](https://github.com/sudenurkomur/distributed-system/issues/9) | CI ve kalite kapısı |
 | [#10](https://github.com/sudenurkomur/distributed-system/issues/10) | E2E, yük testi ve demo |
+
+PLC uygulama onayı Edge üzerinden `ev/{device_id}/applied` konusuna QoS 1 ile gönderilir. Fog onayı yalnızca ilgili araç ve süresi geçmemiş tahsis kaydıyla eşleşirse yazar. Onay ilk kez yazılır ve bildirilen güç tahsis sınırını aşamaz. Panel ve Grafana planlanan gücü ve PLC'nin onayladığı gücü ayrı gösterir.
