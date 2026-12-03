@@ -15,6 +15,9 @@ function Dashboard() {
   const [selected, setSelected] = useState(null);
   const [history, setHistory] = useState(null);
   const [experiment, setExperiment] = useState('');
+  const [scenario, setScenario] = useState('baseline');
+  const [experimentId, setExperimentId] = useState(null);
+  const [experimentBusy, setExperimentBusy] = useState(false);
   const [view, setView] = useState('station');
 
   async function login(event) {
@@ -52,20 +55,56 @@ function Dashboard() {
     }
   }
 
-  async function runBaseline() {
+  async function runExperiment() {
     setExperiment('Ölçülüyor…');
+    setExperimentBusy(true);
     try {
-      const response = await fetch('/api/v1/experiments/baseline/start', {
+      const response = await fetch(`/api/v1/experiments/${scenario}/start`, {
         method: 'POST',
         headers: {Authorization: `Bearer ${token}`},
       });
-      if (!response.ok) throw Error('request failed');
       const result = await response.json();
+      if (!response.ok) throw Error(result.detail || 'Ölçüm tamamlanamadı');
+      if (response.status === 202) {
+        setExperiment('Deney sırada');
+        setExperimentId(result.experiment_id);
+        return;
+      }
+      setExperimentBusy(false);
       setExperiment(`Veritabanı RTT: ${result.samples_ms.map(value => format(value, 'ms')).join(' · ')}`);
-    } catch {
-      setExperiment('Ölçüm tamamlanamadı');
+    } catch (error) {
+      setExperiment(error.message);
+      setExperimentBusy(false);
     }
   }
+
+  useEffect(() => {
+    if (!experimentId || !token) return;
+    let active = true;
+    let timer;
+    async function update() {
+      try {
+        const response = await fetch(`/api/v1/experiments/${experimentId}`, {
+          headers: {Authorization: `Bearer ${token}`},
+        });
+        if (!response.ok) throw Error('Deney bilgisi geçici olarak alınamıyor');
+        const job = await response.json();
+        if (!active) return;
+        if (['COMPLETED', 'FAILED'].includes(job.status)) {
+          setExperiment(job.status === 'COMPLETED' ? `Deney tamamlandı. ${JSON.stringify(job.parameters)}` : 'Deney başarısız');
+          setExperimentBusy(false);
+          setExperimentId(null);
+          return;
+        }
+        setExperiment(job.status === 'RUNNING' ? 'Deney çalışıyor…' : 'Deney sırada');
+      } catch {
+        if (active) setExperiment('Deney bilgisi güncelleniyor…');
+      }
+      if (active) timer = setTimeout(update, 2000);
+    }
+    update();
+    return () => {active = false; clearTimeout(timer);};
+  }, [experimentId, token]);
 
   useEffect(() => {
     if (!token) return;
@@ -131,8 +170,20 @@ function Dashboard() {
         <button>Giriş yap</button>
       </form>
     </div> : view === 'security' ? <SecurityInventory token={token} /> : view === 'model' ? <ModelStatus token={token} /> : view === 'experiments' ? <section>
-      <h2>Veritabanı bağlantı ölçümü</h2>
-      <button onClick={runBaseline}>Ölçümü başlat</button>
+      <h2>Laboratuvar deneyleri</h2>
+      <label htmlFor="scenario">Senaryo</label>{' '}
+      <select id="scenario" value={scenario} onChange={event => setScenario(event.target.value)} disabled={experimentBusy}>
+        <option value="baseline">Veritabanı RTT</option>
+        <option value="fog">Fog kesintisi</option>
+        <option value="broker">MQTT broker kesintisi</option>
+        <option value="edge">Edge-01 kesintisi</option>
+        <option value="database">Veritabanı kesintisi</option>
+        {[50, 100, 250].map(ms => <option key={ms} value={`delay-${ms}`}>Gecikme {ms} ms</option>)}
+        <option value="jitter">Jitter 20 ms</option>
+        <option value="loss-1">Paket kaybı %1</option>
+        <option value="loss-5">Paket kaybı %5</option>
+      </select>{' '}
+      <button onClick={runExperiment} disabled={experimentBusy}>Ölçümü başlat</button>
       <p aria-live="polite">{experiment}</p>
     </section> : <>
       <section className="summary" aria-label="İstasyon özeti">

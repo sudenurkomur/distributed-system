@@ -56,11 +56,30 @@ class Fog:
     @staticmethod
     def persist_receipt(receipt):
         with lab_database() as conn:
-            conn.execute("""UPDATE allocations SET applied_power_kw=%s
+            conn.execute("""WITH accepted AS (
+                UPDATE allocations SET applied_power_kw=%s
                 WHERE allocation_id=%s AND device_id=%s AND applied_power_kw IS NULL
-                AND %s BETWEEN issued_at AND valid_until AND %s <= allocated_power_kw""",
+                AND %s BETWEEN issued_at AND valid_until AND %s <= allocated_power_kw
+                RETURNING issued_at
+            )
+            INSERT INTO network_metrics (time, source, destination, latency_ms)
+            SELECT r.completed, 'fog', r.ended_at,
+                   EXTRACT(EPOCH FROM (r.completed - accepted.issued_at)) * 1000
+            FROM accepted CROSS JOIN
+                (SELECT %s::timestamptz AS completed, %s::text AS ended_at,
+                        %s::timestamptz AS edge_received) r
+            UNION ALL
+            SELECT r.completed, 'edge', r.ended_at,
+                   EXTRACT(EPOCH FROM (r.completed - r.edge_received)) * 1000
+            FROM accepted CROSS JOIN
+                (SELECT %s::timestamptz AS completed, %s::text AS ended_at,
+                        %s::timestamptz AS edge_received) r
+            WHERE r.edge_received BETWEEN accepted.issued_at - interval '10 seconds'
+                                     AND accepted.issued_at""",
                 (receipt.applied_power_kw, receipt.allocation_id, receipt.device_id,
-                 receipt.timestamp_utc, receipt.applied_power_kw))
+                 receipt.timestamp_utc, receipt.applied_power_kw,
+                 receipt.timestamp_utc, f"plc-{receipt.device_id}", receipt.edge_received_at,
+                 receipt.timestamp_utc, f"plc-{receipt.device_id}", receipt.edge_received_at))
 
     def cycle(self):
         with self.lock:
@@ -96,6 +115,7 @@ class Fog:
                 reason_codes=list(decision.reasons),
                 issued_at=issued_at,
                 valid_until=expires_at,
+                edge_received_at=samples[device].edge_received_at,
             )
             for device, decision in decisions.items()
         ]

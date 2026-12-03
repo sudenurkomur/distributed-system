@@ -50,6 +50,7 @@ class DeviceMessage(Message):
 class Telemetry(DeviceMessage):
     message_id: UUID
     boot_id: UUID | None = None
+    edge_received_at: AwareDatetime | None = None
     sequence_number: Annotated[int, Field(ge=0, strict=True)]
     device_type: Literal["EV_BATTERY_CHARGING_CONTROLLER"]
     edge_id: Annotated[str, Field(pattern=r"^EDGE-[0-9]{2,}$")]
@@ -95,6 +96,7 @@ class Allocation(Message):
     reason_codes: Annotated[list[Annotated[str, Field(min_length=1)]], Field(min_length=1)]
     issued_at: AwareDatetime
     valid_until: AwareDatetime
+    edge_received_at: AwareDatetime | None = None
 
     @model_validator(mode="after")
     def check_budget_and_window(self):
@@ -110,6 +112,7 @@ class Allocation(Message):
 
 class AppliedPower(DeviceMessage):
     allocation_id: UUID
+    edge_received_at: AwareDatetime | None = None
     applied_power_kw: Annotated[Decimal, Field(ge=0, le=15, allow_inf_nan=False)]
 
 

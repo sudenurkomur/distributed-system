@@ -43,7 +43,7 @@ class Edge:
                 self.command(0, now)
                 self.active_allocation = None
                 self.event("LOCAL_CRITICAL_TEMPERATURE", message.correlation_id)
-            message = self.estimator.enrich(message)
+            message = self.estimator.enrich(message).model_copy(update={"edge_received_at": now})
             self.telemetry = message
             self.telemetry_ids.append(message.message_id)
             self.last_sample = monotonic()
@@ -120,7 +120,8 @@ class Edge:
             self.last_issued = message.issued_at
             receipt = AppliedPower(schema_version="1.0", correlation_id=message.correlation_id,
                                    device_id=self.device_id, timestamp_utc=datetime.now(timezone.utc),
-                                   allocation_id=message.allocation_id, applied_power_kw=result["applied_power_kw"])
+                                   allocation_id=message.allocation_id, edge_received_at=message.edge_received_at,
+                                   applied_power_kw=result["applied_power_kw"])
             self.broker.publish(f"ev/{self.device_id}/applied", receipt.model_dump_json(), qos=1)
 
     def stop(self, payload):

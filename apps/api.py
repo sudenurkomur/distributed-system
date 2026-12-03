@@ -9,6 +9,7 @@ from pathlib import Path
 from threading import Lock
 from time import monotonic
 from uuid import UUID, uuid4
+from typing import Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
@@ -18,6 +19,7 @@ from fastapi.responses import RedirectResponse, Response
 from prometheus_client import CollectorRegistry, Gauge, generate_latest
 import psycopg
 from psycopg.rows import dict_row
+from redis import Redis, RedisError
 
 from apps.auth import Role, authenticate, credential_role
 from apps.security_inventory import MAX_REPORT_BYTES, allowed_subnet, parse_report
@@ -142,20 +144,41 @@ def read_snapshot():
 
 
 class SnapshotCache:
-    def __init__(self):
+    key = "ev-lab:dashboard:snapshot:v1"
+
+    def __init__(self, shared=None):
+        self.shared = shared
         self.lock = Lock()
         self.value = None
         self.expires = 0.0
 
     def get(self):
         with self.lock:
-            if self.value is None or monotonic() >= self.expires:
-                self.value = read_snapshot()
-                self.expires = monotonic() + 1.0
+            if self.value is not None and monotonic() < self.expires:
+                return self.value
+            if self.shared is not None:
+                try:
+                    payload = self.shared.get(self.key)
+                    if payload is not None:
+                        self.value = json.loads(payload)
+                        self.expires = monotonic() + 0.1
+                        return self.value
+                except (RedisError, ValueError):
+                    pass
+            self.value = read_snapshot()
+            self.expires = monotonic() + 0.5
+            if self.shared is not None:
+                try:
+                    self.shared.set(self.key, json.dumps(jsonable_encoder(self.value)), px=500)
+                except RedisError:
+                    pass
             return self.value
 
 
-snapshot = SnapshotCache().get
+cache_password = os.environ.get("REDIS_PASSWORD")
+shared_cache = Redis(host="redis", password=cache_password, socket_connect_timeout=0.15,
+                     socket_timeout=0.15, retry_on_timeout=False) if cache_password else None
+snapshot = SnapshotCache(shared_cache).get
 
 
 @app.get("/api/v1/health")
@@ -272,6 +295,31 @@ def start_baseline():
     except psycopg.Error as error:
         raise HTTPException(status_code=503, detail=DATABASE_UNAVAILABLE) from error
     return {"experiment_id": experiment_id, "samples_ms": samples}
+
+
+LabScenario = Literal["fog", "broker", "edge", "database", "delay-50", "delay-100", "delay-250",
+                      "jitter", "loss-1", "loss-5"]
+
+
+@app.post("/api/v1/experiments/{scenario}/start", dependencies=[Depends(operator)], status_code=202)
+def queue_experiment(scenario: LabScenario):
+    if os.environ.get("LAB_EXPERIMENT_WORKER") != "enabled":
+        raise HTTPException(status_code=503, detail="Yerel deney çalıştırıcısı kapalı")
+    experiment_id = uuid4()
+    try:
+        with database(read_only=False) as conn:
+            conn.execute("SELECT pg_advisory_xact_lock(581104)")
+            active = conn.execute("""SELECT 1 FROM experiments
+                WHERE status IN ('QUEUED', 'RUNNING') LIMIT 1""").fetchone()
+            if active:
+                raise HTTPException(status_code=409, detail="Bir deney zaten sırada veya çalışıyor")
+            conn.execute("""INSERT INTO experiments
+                (experiment_id, scenario, parameters, started_at, status, git_commit_sha)
+                VALUES (%s, %s, '{}'::jsonb, now(), 'QUEUED', %s)""",
+                (experiment_id, scenario, os.environ.get("LAB_GIT_SHA", "unknown")))
+    except psycopg.Error as error:
+        raise HTTPException(status_code=503, detail=DATABASE_UNAVAILABLE) from error
+    return {"experiment_id": experiment_id, "status": "QUEUED"}
 
 
 @app.get("/api/v1/security/scans", dependencies=[Depends(admin)])

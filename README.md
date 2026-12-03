@@ -106,3 +106,17 @@ python3 scripts/experiments/rtt-report.py --preset baseline delay-50 --probes 10
 ```
 
 Güvenlik ekranı, yerel ağ için önceden alınmış Nmap XML envanterini admin rolüyle içe alır. `SCAN_ALLOWED_SUBNETS` ortam değişkeninde yalnızca bu Compose labına ait özel IPv4 ağlarını tanımla. Dosyadaki adresler seçilen ağın dışındaysa rapor reddedilir. Bilinen MQTT, Edge ve PLC servisleri izin listesiyle karşılaştırılır.
+
+Panelden ağ deneyleri başlatmak için `LAB_EXPERIMENT_WORKER=enabled` ile API'yi başlat ve
+aynı hostta `python3 scripts/experiments/worker.py --project distributed-system` komutunu çalıştır.
+API yalnızca operator/admin rolünden gelen izinli senaryoları sıraya alır.
+İşçi Docker yetkisini API konteynerine vermeden seçili lab projesinde çalışır ve durumları PostgreSQL'e yazar.
+
+Bağımsız bir Compose projesinde MQTT yük doğrulaması için yalnızca `mqtt-broker`, `timescaledb`
+ve `fog-coordinator` servislerini başlat. Fog konteynerinde `python -m apps.telemetry_load --devices 100`
+komutunu çalıştır. Boyut seçenekleri 3, 10, 50 ve 100. Test her sanal EV'nin korelasyon kimliğine
+karşılık gelen tahsisi doğrular ve p95 gidiş-dönüş süresini ölçer.
+
+Komut gecikmesi için Fog, PLC onayı geldiğinde Edge'in telemetriyi aldığı zamandan ve Fog'un tahsisi
+çıkardığı zamandan itibaren geçen süreleri kaydeder. Bu süreler aynı Docker hostunun saatini kullanır.
+Dashboard anlık görünümü Redis'te kısa süre paylaşır. Redis erişilemezse API PostgreSQL'den okumayı sürdürür.

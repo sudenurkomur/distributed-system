@@ -69,4 +69,5 @@ class FogTests(TestCase):
         sql, args = execute.call_args.args
         self.assertIn("applied_power_kw IS NULL", sql)
         self.assertIn("BETWEEN issued_at AND valid_until", sql)
-        self.assertEqual(args, (4, receipt.allocation_id, "EV-01", receipt.timestamp_utc, 4))
+        self.assertIn("INSERT INTO network_metrics", sql)
+        self.assertEqual(args[:5], (4, receipt.allocation_id, "EV-01", receipt.timestamp_utc, 4))
