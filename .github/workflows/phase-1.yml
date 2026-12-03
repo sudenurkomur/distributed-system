@@ -71,9 +71,9 @@ jobs:
           test -s .scannerwork/report-task.txt || exit 0
           url=http://127.0.0.1:9000
           task="$(sed -n 's/^ceTaskId=//p' .scannerwork/report-task.txt)"
-          analysis="$(curl -fsS -u "$SONAR_TOKEN:" "$url/api/ce/task?id=$task" | jq -r '.task.analysisId // empty')"
+          analysis="$(curl -fsS --oauth2-bearer "$SONAR_TOKEN" "$url/api/ce/task?id=$task" | jq -r '.task.analysisId // empty')"
           test -n "$analysis" || exit 0
-          curl -fsS -u "$SONAR_TOKEN:" "$url/api/qualitygates/project_status?analysisId=$analysis" > sonar-quality-gate.json
+          curl -fsS --oauth2-bearer "$SONAR_TOKEN" "$url/api/qualitygates/project_status?analysisId=$analysis" > sonar-quality-gate.json
           jq -r '.projectStatus.conditions[] | "\(.status) \(.metricKey) \(.actualValue) / \(.errorThreshold)"' sonar-quality-gate.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()

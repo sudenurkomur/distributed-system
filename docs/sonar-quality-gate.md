@@ -11,3 +11,5 @@ GitHub ruleset içinde `sonar-quality-gate` required check seçilir. Diğer iki 
 ## Uygulama kapsamı
 
 Sonar kaynak kapsamı `packages`, `apps` ve `frontend/src` dizinlerini içerir. Kapsam raporu uygulama servislerini de ölçer. GitHub işi frontend derlemesi ve Compose izolasyon kontrolü tamamlandıktan sonra SonarQube sonucunu bekler. Kapsam genişletildiğinde mevcut testler yüzde 80 eşiğinin altında kalabilir. Eşik, daha önce Faz 1 için yeşil olan bir koşuda olduğu gibi aynen uygulanır ve eksik kapsam geliştirme işi olarak takip edilir.
+
+Sonar CI raporu yalnızca koşum sırasında üretilen geçici analiz token'ını kullanır. Gitleaks'in tarihsel `curl-auth-user` eşleşmeleri bu değişkenin referansını yakalıyordu. `.gitleaksignore` yalnızca doğrulanan iki eski parmak izini içerir. Güncel rapor adımı bearer kimlik doğrulaması kullanır.
