@@ -1,0 +1,15 @@
+*
+!Dockerfile
+!requirements-runtime.txt
+!apps/
+!apps/**
+!packages/
+!packages/**
+!requirements-training.txt
+!requirements-api.txt
+!frontend/
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/src/
+!frontend/src/**

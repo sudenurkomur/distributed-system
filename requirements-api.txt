@@ -1,0 +1,7 @@
+-r requirements-runtime.txt
+fastapi==0.165.0
+uvicorn[standard]==0.35.0
+prometheus-client==0.23.1
+argon2-cffi==25.1.0
+PyJWT==2.15.0
+redis==7.1.0

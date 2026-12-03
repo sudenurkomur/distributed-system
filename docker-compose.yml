@@ -1,0 +1,233 @@
+services:
+  mqtt-broker:
+    image: eclipse-mosquitto:2.0.22
+    environment:
+      MQTT_USERNAME: ${MQTT_USERNAME:-lab}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:?Run sh scripts/bootstrap-env.sh}
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        umask 077
+        mosquitto_passwd -b -c /mosquitto/config/runtime.passwd "$$MQTT_USERNAME" "$$MQTT_PASSWORD"
+        chown mosquitto:mosquitto /mosquitto/config/runtime.passwd
+        exec /docker-entrypoint.sh /usr/sbin/mosquitto -c /mosquitto/config/lab.conf
+    volumes:
+      - ./infrastructure/mosquitto/mosquitto.conf:/mosquitto/config/lab.conf:ro
+      - mqtt_data:/mosquitto/data
+    networks: [edge_fog_net]
+    healthcheck:
+      test: [CMD-SHELL, 'mosquitto_pub -h localhost -u "$$MQTT_USERNAME" -P "$$MQTT_PASSWORD" -q 1 -t system/health -m ready']
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  timescaledb:
+    image: timescale/timescaledb:2.19.3-pg16
+    environment:
+      POSTGRES_DB: ev_lab
+      POSTGRES_USER: ev_lab
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run sh scripts/bootstrap-env.sh}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./infrastructure/timescaledb/001-schema.sql:/docker-entrypoint-initdb.d/999-ev-lab.sql:ro
+    networks: [cloud_net]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$$POSTGRES_PASSWORD" psql -h 127.0.0.1 -U "$$POSTGRES_USER"
+          -d "$$POSTGRES_DB" -Atc "SELECT count(*) FROM timescaledb_information.hypertables
+          WHERE hypertable_schema = 'public' AND hypertable_name IN ('telemetry', 'network_metrics')"
+          | grep -qx 2
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  redis:
+    image: redis:7.4-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Run sh scripts/bootstrap-env.sh}
+    command: [/bin/sh, -ec, 'exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"']
+    volumes: [redis_data:/data]
+    networks: [cloud_net]
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -qx PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  ev-simulator-01:
+    build: .
+    command: [apps.ev]
+    environment:
+      EV_SLOT: "01"
+      EV_DATA_MODE: ${EV_DATA_MODE:-synthetic}
+    volumes:
+      - ${SOH_REPLAY_PATH:-./data/processed}:/lab/data/processed:ro
+      - ./.lab-tls/ca.pem:/run/lab-tls/ca.pem:ro
+    networks: [iot_edge_net]
+  edge-01:
+    build: .
+    command: [apps.edge]
+    environment:
+      EV_SLOT: "01"
+      MQTT_USERNAME: ${MQTT_USERNAME:-lab}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:?Run sh scripts/bootstrap-env.sh}
+    volumes:
+      - ${SOH_MODELS_PATH:-./models/soh}:/lab/models/soh:ro
+      - ./.lab-tls/ca.pem:/run/lab-tls/ca.pem:ro
+      - ./.lab-tls/edge-01:/run/lab-tls/server:ro
+    networks: [iot_edge_net, edge_fog_net]
+    healthcheck:
+      test: [CMD, python, -c, "from apps.lab_io import client_context; from urllib.request import urlopen; urlopen('https://localhost:8081/health', timeout=2, context=client_context())"]
+  plc-simulator-01:
+    build: .
+    command: [apps.plc]
+    volumes:
+      - ./.lab-tls/ca.pem:/run/lab-tls/ca.pem:ro
+      - ./.lab-tls/plc-simulator-01:/run/lab-tls/server:ro
+    networks: [iot_edge_net]
+    healthcheck:
+      test: [CMD, python, -c, "from apps.lab_io import client_context; from urllib.request import urlopen; urlopen('https://localhost:5020/health', timeout=2, context=client_context())"]
+  ev-simulator-02:
+    build: .
+    command: [apps.ev]
+    environment:
+      EV_SLOT: "02"
+      EV_DATA_MODE: ${EV_DATA_MODE:-synthetic}
+    volumes:
+      - ${SOH_REPLAY_PATH:-./data/processed}:/lab/data/processed:ro
+      - ./.lab-tls/ca.pem:/run/lab-tls/ca.pem:ro
+    networks: [iot_edge_net]
+  edge-02:
+    build: .
+    command: [apps.edge]
+    environment:
+      EV_SLOT: "02"
+      MQTT_USERNAME: ${MQTT_USERNAME:-lab}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:?Run sh scripts/bootstrap-env.sh}
+    volumes:
+      - ${SOH_MODELS_PATH:-./models/soh}:/lab/models/soh:ro
+      - ./.lab-tls/ca.pem:/run/lab-tls/ca.pem:ro
+      - ./.lab-tls/edge-02:/run/lab-tls/server:ro
+    networks: [iot_edge_net, edge_fog_net]
+    healthcheck:
+      test: [CMD, python, -c, "from apps.lab_io import client_context; from urllib.request import urlopen; urlopen('https://localhost:8081/health', timeout=2, context=client_context())"]
+  plc-simulator-02:
+    build: .
+    command: [apps.plc]
+    volumes:
+      - ./.lab-tls/ca.pem:/run/lab-tls/ca.pem:ro
+      - ./.lab-tls/plc-simulator-02:/run/lab-tls/server:ro
+    networks: [iot_edge_net]
+    healthcheck:
+      test: [CMD, python, -c, "from apps.lab_io import client_context; from urllib.request import urlopen; urlopen('https://localhost:5020/health', timeout=2, context=client_context())"]
+  ev-simulator-03:
+    build: .
+    command: [apps.ev]
+    environment:
+      EV_SLOT: "03"
+      EV_DATA_MODE: ${EV_DATA_MODE:-synthetic}
+    volumes:
+      - ${SOH_REPLAY_PATH:-./data/processed}:/lab/data/processed:ro
+      - ./.lab-tls/ca.pem:/run/lab-tls/ca.pem:ro
+    networks: [iot_edge_net]
+  edge-03:
+    build: .
+    command: [apps.edge]
+    environment:
+      EV_SLOT: "03"
+      MQTT_USERNAME: ${MQTT_USERNAME:-lab}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:?Run sh scripts/bootstrap-env.sh}
+    volumes:
+      - ${SOH_MODELS_PATH:-./models/soh}:/lab/models/soh:ro
+      - ./.lab-tls/ca.pem:/run/lab-tls/ca.pem:ro
+      - ./.lab-tls/edge-03:/run/lab-tls/server:ro
+    networks: [iot_edge_net, edge_fog_net]
+    healthcheck:
+      test: [CMD, python, -c, "from apps.lab_io import client_context; from urllib.request import urlopen; urlopen('https://localhost:8081/health', timeout=2, context=client_context())"]
+  plc-simulator-03:
+    build: .
+    command: [apps.plc]
+    volumes:
+      - ./.lab-tls/ca.pem:/run/lab-tls/ca.pem:ro
+      - ./.lab-tls/plc-simulator-03:/run/lab-tls/server:ro
+    networks: [iot_edge_net]
+    healthcheck:
+      test: [CMD, python, -c, "from apps.lab_io import client_context; from urllib.request import urlopen; urlopen('https://localhost:5020/health', timeout=2, context=client_context())"]
+  fog-coordinator:
+    build: .
+    command: [apps.fog]
+    environment:
+      MQTT_USERNAME: ${MQTT_USERNAME:-lab}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:?Run sh scripts/bootstrap-env.sh}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run sh scripts/bootstrap-env.sh}
+    networks: [edge_fog_net, cloud_net]
+  cloud-analytics:
+    profiles: [training]
+    build:
+      context: .
+      target: training
+    user: "0:0"
+    command: [apps.train_soh]
+    volumes:
+      - ./data:/lab/data
+      - ${SOH_MODELS_PATH:-./models/soh}:/lab/models/soh
+    networks: [cloud_net]
+  dashboard-api:
+    profiles: [dashboard]
+    build:
+      context: .
+      target: dashboard-api
+    command: [uvicorn, apps.api:app, --host, 0.0.0.0, --port, "8000"]
+    ports: ["127.0.0.1:8080:8000"]
+    environment:
+      DASHBOARD_TOKEN: ${DASHBOARD_TOKEN:-}
+      GRAFANA_PORT: ${GRAFANA_PORT:-3001}
+      DASHBOARD_JWT_SECRET: ${DASHBOARD_JWT_SECRET:-}
+      SCAN_ALLOWED_SUBNETS: ${SCAN_ALLOWED_SUBNETS:-}
+      LAB_EXPERIMENT_WORKER: ${LAB_EXPERIMENT_WORKER:-disabled}
+      DASHBOARD_VIEWER_PASSWORD_HASH: ${DASHBOARD_VIEWER_PASSWORD_HASH:-}
+      DASHBOARD_OPERATOR_PASSWORD_HASH: ${DASHBOARD_OPERATOR_PASSWORD_HASH:-}
+      DASHBOARD_ADMIN_PASSWORD_HASH: ${DASHBOARD_ADMIN_PASSWORD_HASH:-}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Run sh scripts/bootstrap-env.sh}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run sh scripts/bootstrap-env.sh}
+    volumes: ["${SOH_MODELS_PATH:-./models/soh}:/lab/models/soh:ro"]
+    networks: [cloud_net, dashboard_ingress]
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./infrastructure/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+    networks: [cloud_net, dashboard_ingress]
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:12.1.1
+    entrypoint: ["/bin/sh", "-ec", 'test -n "$$GF_SECURITY_ADMIN_PASSWORD" || { echo "Set GRAFANA_PASSWORD" >&2; exit 1; }; exec /run.sh']
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./infrastructure/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3001}:3000"]
+    networks: [cloud_net, dashboard_ingress]
+networks:
+  dashboard_ingress:
+    driver: bridge
+  iot_edge_net:
+    driver: bridge
+    internal: true
+  edge_fog_net:
+    driver: bridge
+    internal: true
+  cloud_net:
+    driver: bridge
+    internal: true
+volumes:
+  mqtt_data:
+  pg_data:
+  redis_data:
+  prometheus_data:
+  grafana_data:

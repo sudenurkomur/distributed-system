@@ -1,0 +1,6 @@
+services:
+  zap-baseline:
+    image: ghcr.io/zaproxy/zaproxy:stable
+    profiles: [security]
+    command: [zap-baseline.py, -t, http://dashboard-api:8000, -m, "1", -I]
+    networks: [cloud_net]

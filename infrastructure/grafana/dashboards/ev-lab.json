@@ -1,0 +1,196 @@
+{
+  "uid": "ev-lab",
+  "title": "EV Şarj Laboratuvarı",
+  "schemaVersion": 39,
+  "version": 3,
+  "refresh": "5s",
+  "time": {
+    "from": "now-5m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "İstasyon gücü",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ev-prometheus"
+      },
+      "targets": [
+        {
+          "expr": "station_allocated_power_kw",
+          "refId": "A",
+          "legendFormat": "Aktif tahsis"
+        },
+        {
+          "expr": "station_capacity_kw",
+          "refId": "B",
+          "legendFormat": "30 kW limit"
+        },
+        {
+          "expr": "station_applied_power_kw",
+          "refId": "C",
+          "legendFormat": "PLC uygulanan güç"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatt"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Çevrimiçi araç sayısı",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ev-prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum(ev_online)",
+          "refId": "A",
+          "legendFormat": "Çevrimiçi EV"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Batarya sağlığı",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ev-prometheus"
+      },
+      "targets": [
+        {
+          "expr": "ev_soh_percent",
+          "refId": "A",
+          "legendFormat": "{{device_id}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Batarya sıcaklığı",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ev-prometheus"
+      },
+      "targets": [
+        {
+          "expr": "ev_temperature_celsius",
+          "refId": "A",
+          "legendFormat": "{{device_id}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Batarya doluluğu (SOC)",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ev-prometheus"
+      },
+      "targets": [
+        {
+          "expr": "ev_soc_percent",
+          "refId": "A",
+          "legendFormat": "{{device_id}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Araç başına güç tahsisi",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ev-prometheus"
+      },
+      "targets": [
+        {
+          "expr": "ev_allocated_power_kw",
+          "refId": "A",
+          "legendFormat": "{{device_id}}"
+        },
+        {
+          "expr": "ev_applied_power_kw",
+          "refId": "B",
+          "legendFormat": "{{device_id}} · PLC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatt"
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

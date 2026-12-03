@@ -1,0 +1,121 @@
+name: Platform checks
+
+on:
+  pull_request:
+    branches: [main, "feat/**", "test/**", "chore/**"]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  mqtt-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt -r requirements-training.txt -r requirements-api.txt
+      - run: python -m compileall -q apps packages
+      - run: python -m unittest discover -s tests -v
+  compose-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh scripts/bootstrap-env.sh
+      - run: docker compose config --quiet
+      - run: docker compose up -d --wait --wait-timeout 150
+      - if: failure()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down --volumes
+  sonar-quality-gate:
+    runs-on: ubuntu-latest
+    needs: [mqtt-contracts, frontend-build, exposure-policy]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt -r requirements-training.txt -r requirements-api.txt
+      - run: |
+          python -m coverage run -m unittest discover -s tests -v
+          python -m coverage xml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Measure frontend coverage
+        run: |
+          npm --prefix frontend ci
+          npm --prefix frontend run test:coverage
+          sed -i 's|^SF:src/|SF:frontend/src/|' frontend/coverage/lcov.info
+      - name: Start isolated SonarQube
+        run: |
+          sudo sysctl -w vm.max_map_count=524288
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          printf 'SONAR_DB_PASSWORD=%s\n' "$password" >> "$GITHUB_ENV"
+          SONAR_DB_PASSWORD="$password" docker compose -f docker-compose.sonar.yml up -d
+      - name: Analyze the checked-out commit and enforce Quality Gate
+        run: |
+          token="$(sh scripts/sonar-bootstrap.sh)"
+          echo "::add-mask::$token"
+          export SONAR_TOKEN="$token"
+          printf 'SONAR_TOKEN=%s\n' "$token" >> "$GITHUB_ENV"
+          docker run --rm --network host --user "$(id -u):$(id -g)" \
+            -e SONAR_TOKEN -e SONAR_HOST_URL=http://127.0.0.1:9000 \
+            -e SONAR_USER_HOME=/tmp/sonar -e SONAR_SCANNER_SKIP_JRE_PROVISIONING=true \
+            -v "$PWD:/usr/src" sonarsource/sonar-scanner-cli:11 \
+            -Dsonar.working.directory=/usr/src/.scannerwork "-Dsonar.scm.revision=$(git rev-parse HEAD)"
+      - name: Export the analysis Quality Gate
+        if: always()
+        run: |
+          test -s .scannerwork/report-task.txt || exit 0
+          url=http://127.0.0.1:9000
+          task="$(sed -n 's/^ceTaskId=//p' .scannerwork/report-task.txt)"
+          analysis="$(curl -fsS --oauth2-bearer "$SONAR_TOKEN" "$url/api/ce/task?id=$task" | jq -r '.task.analysisId // empty')"
+          test -n "$analysis" || exit 0
+          curl -fsS --oauth2-bearer "$SONAR_TOKEN" "$url/api/qualitygates/project_status?analysisId=$analysis" > sonar-quality-gate.json
+          jq -r '.projectStatus.conditions[] | "\(.status) \(.metricKey) \(.actualValue) / \(.errorThreshold)"' sonar-quality-gate.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sonar-analysis-metadata
+          path: |
+            .scannerwork/report-task.txt
+            coverage.xml
+            frontend/coverage/lcov.info
+            sonar-quality-gate.json
+      - if: failure()
+        run: docker compose -f docker-compose.sonar.yml logs --tail=120
+      - if: always()
+        run: docker compose -f docker-compose.sonar.yml down --volumes
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+  exposure-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh scripts/bootstrap-env.sh
+      - run: sh scripts/security/check-exposure.sh
