@@ -2,6 +2,8 @@
 import { act } from 'react';
 import { beforeAll, beforeEach, afterEach, expect, test, vi } from 'vitest';
 
+vi.mock('../src/station/scene.js', () => ({ createStationScene: () => () => {} }));
+
 const device = {
   device_id: 'EV-01', status: 'ONLINE', soc_percent: 30, soh_percent: 91,
   temperature_c: 28, requested_power_kw: 12, allocated_power_kw: 10,
@@ -142,4 +144,24 @@ test('reports login throttling and rejected logins', async () => {
   expect(document.querySelector('output').textContent).toContain('Bir dakika');
   await click('Giriş yap');
   expect(document.querySelector('output').textContent).toContain('geçersiz');
+});
+
+test('opens the station simulation without credentials and advances its visit counters', async () => {
+  vi.useFakeTimers();
+  await click('3B Simülasyon');
+  expect(document.querySelector('#station-simulation').textContent).toBe('Canlı istasyon simülasyonu');
+  const stats = () => [...document.querySelectorAll('.simulation-stats dd')].slice(0, 3).map(node => node.textContent);
+  expect(stats()).toEqual(['0', '0', '0']);
+  await act(async () => vi.advanceTimersByTimeAsync(18000));
+  expect(stats()).toEqual(['3', '0', '3']);
+  await click('Duraklat');
+  await act(async () => vi.advanceTimersByTimeAsync(24000));
+  expect(stats()).toEqual(['3', '0', '3']);
+  await click('Devam et');
+  await setInput('#simulation-speed', '4');
+  await act(async () => vi.advanceTimersByTimeAsync(4500));
+  expect(stats()).toEqual(['3', '1', '2']);
+  await click('Sıfırla');
+  expect(stats()).toEqual(['0', '0', '0']);
+  await click('İstasyon');
 });

@@ -126,3 +126,10 @@ Dashboard anlık görünümü Redis'te kısa süre paylaşır. Redis erişilemez
 Admin, Güvenlik ekranından yerel Docker envanterini de yenileyebilir. Deney işçisi sadece bu
 projenin iç ağlarındaki bilinen Edge, PLC ve MQTT konteynerlerinin Linux dinleyici tablolarını okur.
 Kayıtlar `LOCAL_LISTENERS` olarak işaretlenir. Nmap XML içe aktarma yolu kendi rapor geçmişini korur.
+
+
+## 3B istasyon simülasyonu
+
+Panelde **3B Simülasyon** sekmesini veya `http://localhost:8080/?view=simulation` adresini aç. Blender'da üretilen istasyon modeli Three.js içinde gösterilir. Her araç giriş yolundan kendi şarj noktasına ilerler ve çıkış yolundan ayrılır. Sayaçlar oturumdaki ziyaretleri ölçer ve sıfırlanabilir. **Canlı PLC gücü**, panel anahtarıyla bağlanıldığında WebSocket üzerinden gelen istasyon ölçümünü gösterir.
+
+Modeli düzenlemek için Blender 4.5 ile `blender --background --python scripts/visualization/build_station.py` komutunu kullan. Çıktı `frontend/src/station/station.glb` dosyasına yazılır ve ön yüz derlemesine dahil edilir.

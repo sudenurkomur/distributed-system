@@ -1,0 +1,53 @@
+.simulation {
+  --simulation-bg: #0b1924;
+  --simulation-line: #294451;
+  color: #eff9ff;
+  background: var(--simulation-bg);
+  border: 1px solid var(--simulation-line);
+  border-radius: 18px;
+  padding: clamp(14px, 3vw, 28px);
+}
+
+.simulation-header {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.simulation-header h2 { margin: 0 0 8px; font-size: clamp(1.35rem, 3vw, 2rem); }
+.simulation-header p { color: #abc2d0; margin: 0; max-width: 55ch; }
+.simulation-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.simulation-controls button, .simulation-controls select { min-height: 36px; }
+
+.simulation-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.simulation-stats > div {
+  border: 1px solid var(--simulation-line);
+  background: #102632;
+  border-radius: 11px;
+  padding: 12px;
+}
+
+.simulation-stats dt { color: #b0c8d8; font-size: .83rem; }
+.simulation-stats dd { margin: 4px 0 0; font-size: 1.55rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.simulation-stats small { color: #b0c8d8; font-size: .8rem; }
+.station-figure { position: relative; margin: 0; overflow: hidden; border-radius: 12px; border: 1px solid var(--simulation-line); }
+.station-scene { height: clamp(240px, 47vw, 470px); background: radial-gradient(ellipse at 52% 46%, #294653, #101c2c 75%); }
+.station-scene canvas { display: block; width: 100%; height: 100%; }
+.station-scene-error { position: absolute; inset: 16px 16px auto; color: #ffdfac; }
+.station-figure figcaption { display: flex; justify-content: space-between; gap: 6px; padding: 11px; font-size: .81rem; color: #c4ddec; }
+.simulation-vehicles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; padding: 0; list-style: none; margin-bottom: 0; }
+.simulation-vehicle { display: flex; align-items: center; gap: 10px; border: 1px solid var(--simulation-line); border-radius: 10px; padding: 10px; }
+.simulation-vehicle div { display: grid; gap: 2px; }
+.simulation-vehicle div span { font-size: .81rem; color: #b0c8d8; }
+.vehicle-marker { width: 10px; height: 10px; border-radius: 50%; background: #62efd3; }
+.vehicle-1 .vehicle-marker { background: #ffbd75; }
+.vehicle-2 .vehicle-marker { background: #9caaff; }

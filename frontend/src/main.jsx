@@ -1,6 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import './style.css';
+import { StationSimulation } from './station/StationSimulation.jsx';
 import { ModelStatus, SecurityInventory } from './AccessScreens.tsx';
 
 const format = (value, unit) => value == null ? '—' : `${Number(value).toLocaleString('tr-TR', {maximumFractionDigits: 2})} ${unit}`;
@@ -95,7 +96,9 @@ function Dashboard() {
   const [selected, setSelected] = useState(null);
   const [history, setHistory] = useState(null);
   const experiments = useExperiments(token);
-  const [view, setView] = useState('station');
+  const [view, setView] = useState(() =>
+    new URLSearchParams(window.location.search).get('view') === 'simulation' ? 'simulation' : 'station'
+  );
 
   async function login(event) {
     event.preventDefault();
@@ -176,13 +179,15 @@ function Dashboard() {
     <header><div><p className="eyebrow">Dağıtık Sistem Laboratuvarı</p><h1>EV Şarj İstasyonu</h1></div><output className="status">{status}</output></header>
     <nav aria-label="Proje ekranları">
       <button type="button" aria-pressed={view === 'station'} onClick={() => setView('station')}>İstasyon</button>
+      <button type="button" aria-pressed={view === 'simulation'} onClick={() => setView('simulation')}>3B Simülasyon</button>
       <a href="/grafana" target="_blank" rel="noreferrer">Grafana</a>
       {token && <button aria-pressed={view === 'model'} onClick={() => setView('model')}>SOH modeli</button>}
       {token && role === 'admin' && <button aria-pressed={view === 'security'} onClick={() => setView('security')}>Güvenlik</button>}
       {token && ['admin', 'operator'].includes(role) && <button aria-pressed={view === 'experiments'} onClick={() => setView('experiments')}>Deneyler</button>}
       {token && <button type="button" onClick={() => {setToken(''); setState(null); setRole('viewer'); setView('station'); setStatus('Bağlantı bekleniyor');}}>Oturumu kapat</button>}
     </nav>
-    {!token ? <div className="login-options">
+    {view === 'simulation' && <StationSimulation appliedPower={state?.station?.applied_kw} />}
+    {!token && view !== 'simulation' && <div className="login-options">
       <form onSubmit={event => {event.preventDefault(); setRole('viewer'); setToken(credential.trim()); setCredential('');}}>
         <label htmlFor="credential">Panel erişim anahtarı</label>
         <div className="form-row"><input id="credential" value={credential} required type="password" onChange={event => setCredential(event.target.value)} /><button>Bağlan</button></div>
@@ -194,7 +199,8 @@ function Dashboard() {
         <input id="password" autoComplete="current-password" required type="password" value={account.password} onChange={event => setAccount({...account, password: event.target.value})} />
         <button>Giriş yap</button>
       </form>
-    </div> : renderDashboardView({view, token, experiments, state, selected, history, loadDevice})}
+    </div>}
+    {token && view !== 'simulation' && renderDashboardView({view, token, experiments, state, selected, history, loadDevice})}
   </main>;
 }
 
