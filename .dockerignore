@@ -13,3 +13,8 @@
 !frontend/index.html
 !frontend/src/
 !frontend/src/**
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/test-results/
+frontend/playwright-report/
