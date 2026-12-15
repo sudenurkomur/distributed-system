@@ -2,7 +2,6 @@
 import argparse
 import json
 from time import monotonic, sleep
-from urllib.error import URLError
 from urllib.request import urlopen
 
 
@@ -16,7 +15,7 @@ def main():
         try:
             with urlopen(endpoint, timeout=4) as response:
                 data = json.load(response)
-        except URLError:
+        except OSError:
             sleep(1)
             continue
         stations = data["stations"]
