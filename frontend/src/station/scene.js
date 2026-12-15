@@ -52,7 +52,7 @@ function disposeScene(scene) {
   materials.forEach(material => material.dispose());
 }
 
-export function createStationScene(host, clock, onError) {
+export function createStationScene(host, clock, onError, liveVisits) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -110,7 +110,8 @@ export function createStationScene(host, clock, onError) {
   }, undefined, () => { if (!disposed) onError('Blender modeli yüklenemedi.'); });
 
   renderer.setAnimationLoop(() => {
-    for (const visit of stationVisits(clock())) {
+    for (const vehicle of vehicles) vehicle.mesh.visible = false;
+    for (const visit of liveVisits?.() ?? stationVisits(clock())) {
       const { mesh, arriving, departing } = vehicles[visit.bay];
       mesh.visible = visit.stage !== 'waiting';
       if (!mesh.visible) continue;

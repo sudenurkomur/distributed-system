@@ -2,7 +2,7 @@ name: Dependency and secret audit
 
 on:
   pull_request:
-    branches: [main, "feat/**", "test/**", "chore/**"]
+    branches: [main, "feat/**", "test/**", "chore/**", "codex/**"]
   push:
     branches: [main]
 
@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: '22'
       - run: python -m pip install pip-audit==2.9.0
-      - run: python -m pip_audit -r requirements-api.txt -r requirements-training.txt
+      - run: python -m pip_audit -r requirements-api.txt -r requirements-training.txt -r requirements-streaming.txt
       - run: npm audit --omit=dev --audit-level=high
         working-directory: frontend
 

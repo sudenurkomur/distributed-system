@@ -1,0 +1,68 @@
+services:
+  kafka:
+    image: apache/kafka:4.4.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: BROKER://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: BROKER://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: BROKER:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: BROKER
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+    volumes: [kafka_data:/var/lib/kafka/data]
+    networks: [stream_net]
+    healthcheck:
+      test: [CMD-SHELL, 'KAFKA_HEAP_OPTS="-Xms32m -Xmx128m" /opt/kafka/bin/kafka-topics.sh --bootstrap-server 127.0.0.1:9092 --list']
+      interval: 12s
+      timeout: 25s
+      retries: 15
+  kafka-topic:
+    image: apache/kafka:4.4.0
+    environment:
+      KAFKA_HEAP_OPTS: -Xms32m -Xmx128m
+    entrypoint: [/opt/kafka/bin/kafka-topics.sh]
+    command: [--bootstrap-server, "kafka:9092", --create, --if-not-exists, --topic, station.events.v1, --partitions, "3", --replication-factor, "1", --config, retention.ms=86400000]
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks: [stream_net]
+  station-events:
+    build:
+      context: .
+      target: station-stream
+    command: [apps.station_stream, producer]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      kafka-topic:
+        condition: service_completed_successfully
+    restart: on-failure
+    networks: [stream_net]
+  station-projection:
+    build:
+      context: .
+      target: station-stream
+    command: [apps.station_stream, projector]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Run sh scripts/bootstrap-env.sh}
+    depends_on:
+      kafka-topic:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    restart: on-failure
+    networks: [stream_net, cloud_net]
+  dashboard-api:
+    environment:
+      STATION_STREAM_ENABLED: "true"
+networks:
+  stream_net:
+    internal: true
+volumes:
+  kafka_data:

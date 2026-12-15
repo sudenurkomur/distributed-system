@@ -24,5 +24,10 @@ RUN pip install --no-cache-dir -r requirements-api.txt
 COPY --from=frontend /web/dist /lab/frontend/dist
 USER 65534:65534
 
+FROM base AS station-stream
+COPY requirements-streaming.txt .
+RUN pip install --no-cache-dir -r requirements-streaming.txt
+USER 65534:65534
+
 FROM base AS runtime
 USER 65534:65534

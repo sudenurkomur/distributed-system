@@ -26,6 +26,8 @@ from redis.retry import Retry
 from apps.auth import Role, authenticate, credential_role
 from apps.security_inventory import MAX_REPORT_BYTES, allowed_subnet, parse_report
 
+from packages.station_events import KEY_PREFIX, STATIONS
+
 app = FastAPI(title="EV Edge Fog Lab")
 DATABASE_UNAVAILABLE = "Database unavailable"
 INVALID_CREDENTIAL = "Invalid dashboard credential"
@@ -196,6 +198,19 @@ def ready():
     except psycopg.Error as error:
         raise HTTPException(status_code=503, detail=DATABASE_UNAVAILABLE) from error
     return {"status": "ready"}
+
+
+@app.get("/api/v1/stations/live")
+def live_stations():
+    """Return only the public, synthetic station projection."""
+    enabled = os.environ.get("STATION_STREAM_ENABLED") == "true"
+    if not enabled or shared_cache is None:
+        return {"enabled": enabled, "stations": []}
+    try:
+        records = shared_cache.mget([KEY_PREFIX + station for station in STATIONS])
+    except RedisError:
+        return {"enabled": enabled, "stations": []}
+    return {"enabled": enabled, "stations": [json.loads(record) for record in records if record]}
 
 
 @app.get("/api/v1/snapshot", dependencies=[Depends(viewer)])
