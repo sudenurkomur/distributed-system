@@ -21,3 +21,12 @@ experiment-results/
 .lab-tls/
 .lab-tls.*/
 frontend/coverage/
+
+# Terraform local state, provider cache and per-environment inputs
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+crash.log

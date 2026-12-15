@@ -126,3 +126,7 @@ Dashboard anlık görünümü Redis'te kısa süre paylaşır. Redis erişilemez
 Admin, Güvenlik ekranından yerel Docker envanterini de yenileyebilir. Deney işçisi sadece bu
 projenin iç ağlarındaki bilinen Edge, PLC ve MQTT konteynerlerinin Linux dinleyici tablolarını okur.
 Kayıtlar `LOCAL_LISTENERS` olarak işaretlenir. Nmap XML içe aktarma yolu kendi rapor geçmişini korur.
+
+## Terraform ile AWS laboratuvarı
+
+AWS üzerinde bu projeyi barındıracak VPC, ağ kuralları ve EC2 sunucusu için [Terraform kurulumu ve doğrulama adımları](infrastructure/terraform/aws/README.md).
