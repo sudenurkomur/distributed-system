@@ -68,6 +68,7 @@ beforeEach(async () => {
   document.body.innerHTML = '<div id="root"></div>';
   vi.stubGlobal('WebSocket', LabSocket);
   fetchRequest = vi.fn(async path => {
+    if (path === '/api/v1/stations/live') return reply({ enabled: false, stations: [] });
     if (path === '/api/v1/login') return reply({ role: 'admin', access_token: 'demo-session' });
     if (path.includes('/telemetry')) return reply([{ time: '2026-01-01T00:00:00Z', voltage_v: 3.6, current_a: 2, temperature_c: 25 }]);
     if (path.endsWith('/baseline/start')) return reply({ samples_ms: [1.2, 2.1] });
@@ -163,5 +164,23 @@ test('opens the station simulation without credentials and advances its visit co
   expect(stats()).toEqual(['3', '1', '2']);
   await click('Sıfırla');
   expect(stats()).toEqual(['0', '0', '0']);
+  await click('İstasyon');
+});
+
+
+test('switches between Kafka stations and displays server-side occupancy', async () => {
+  const makeStation = (stationId, entered, exited) => ({
+    station_id: stationId, entered, exited, charging: 1, capacity: 3, simulated_power_kw: 7,
+    visits: [{ bay: 0, vehicle_id: stationId + '-EV-01', stage: 'charging', progress: 0 }],
+  });
+  fetchRequest.mockResolvedValueOnce(reply({
+    enabled: true, stations: [makeStation('IST-01', 9, 7), makeStation('IST-02', 8, 7)],
+  }));
+  await click('3B Simülasyon');
+  const stats = () => [...document.querySelectorAll('.simulation-stats dd')].slice(0, 3).map(node => node.textContent);
+  expect(stats()).toEqual(['9', '7', '2']);
+  await setInput('#live-station', 'IST-02');
+  expect(stats()).toEqual(['8', '7', '1']);
+  expect(document.body.textContent).toContain('IST-02-EV-01');
   await click('İstasyon');
 });

@@ -133,3 +133,17 @@ Kayıtlar `LOCAL_LISTENERS` olarak işaretlenir. Nmap XML içe aktarma yolu kend
 Panelde **3B Simülasyon** sekmesini veya `http://localhost:8080/?view=simulation` adresini aç. Blender'da üretilen istasyon modeli Three.js içinde gösterilir. Her araç giriş yolundan kendi şarj noktasına ilerler ve çıkış yolundan ayrılır. Sayaçlar oturumdaki ziyaretleri ölçer ve sıfırlanabilir. **Canlı PLC gücü**, panel anahtarıyla bağlanıldığında WebSocket üzerinden gelen istasyon ölçümünü gösterir.
 
 Modeli düzenlemek için Blender 4.5 ile `blender --background --python scripts/visualization/build_station.py` komutunu kullan. Çıktı `frontend/src/station/station.glb` dosyasına yazılır ve ön yüz derlemesine dahil edilir.
+
+## Kafka ile çoklu istasyon simülasyonu
+
+```sh
+sh scripts/bootstrap-env.sh
+docker compose -f docker-compose.yml -f docker-compose.kafka.yml --profile dashboard up -d --build
+python3 scripts/verify-station-stream.py
+```
+
+Panelde **3B Simülasyon** sekmesini veya `http://localhost:8080/?view=simulation` adresini aç ve **İstasyon** listesinden IST-01, IST-02 ya da IST-03'ü seç. Tüm tarayıcılar aynı sunucu simülasyonunu görür. Bu istasyonların güç değerleri 7 kW'lık sentetik şarj noktalarından gelir. Mevcut MQTT/PLC telemetrisi İstasyon sekmesinde çalışır.
+
+Üretici, `station.events.v1` Kafka konusuna istasyon kimliğini anahtar olarak kullanarak giriş, çıkış, şarj başlangıcı, şarj bitişi ve durum olaylarını yazar. Durum olaylarını tüketen servis Redis'te kısa ömürlü bir görünüm oluşturur. Panel bu görünümü saniyede bir okur. Simülasyon üreticisi yeniden başladığında sayaçlar yeni bir oturumdan başlar. Kafka günlüğü laboratuvar profilinde 24 saat saklanır. Broker yalnızca Compose iç ağından erişilebilir.
+
+Bu profili kapatmak için aynı Compose dosyaları ve profille `down` çalıştır. Kafka ve mevcut veritabanı birimlerini korumak için `--volumes` ekleme.
