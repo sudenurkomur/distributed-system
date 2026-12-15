@@ -45,15 +45,9 @@ export function StationSimulation({ appliedPower }) {
     let active = true;
     let dispose;
     import('./scene.js').then(({ createStationScene }) => {
-      if (active) dispose = createStationScene(host.current, elapsed, setError, () => {
-        if (live.current === null) return null;
-        const { visits, received } = live.current;
-        return visits.map(visit => {
-          const duration = { arriving: 7, departing: 8 }[visit.stage];
-          if (!duration) return visit;
-          return { ...visit, progress: Math.min(1, visit.progress + (performance.now() - received) / (duration * 1000)) };
-        });
-      });
+      if (active) {
+        dispose = createStationScene(host.current, elapsed, setError, () => interpolateVisits(live.current));
+      }
     }).catch(() => {
       if (active) setError('Bu tarayıcıda 3B görünüm başlatılamadı.');
     });
@@ -95,6 +89,17 @@ export function StationSimulation({ appliedPower }) {
       </li>)}
     </ul>
   </section>;
+}
+
+
+function interpolateVisits(frame) {
+  if (frame === null) return null;
+  const seconds = (performance.now() - frame.received) / 1000;
+  return frame.visits.map(visit => {
+    const duration = { arriving: 7, departing: 8 }[visit.stage];
+    if (!duration) return visit;
+    return { ...visit, progress: Math.min(1, visit.progress + seconds / duration) };
+  });
 }
 
 
