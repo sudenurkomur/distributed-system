@@ -11,7 +11,7 @@ from uuid import uuid4
 from confluent_kafka import Consumer, Producer
 from redis import Redis
 
-from packages.station_stream import KEY_PREFIX, STATE_TTL, STATIONS, TOPIC, StationState, sample
+from packages.station_events import KEY_PREFIX, STATE_TTL, STATIONS, TOPIC, StationState, sample
 
 LOG = logging.getLogger(__name__)
 

@@ -4,7 +4,7 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from apps import api
-from packages.station_stream import KEY_PREFIX, STATIONS, sample
+from packages.station_events import KEY_PREFIX, STATIONS, sample
 
 
 class StationStreamTests(TestCase):

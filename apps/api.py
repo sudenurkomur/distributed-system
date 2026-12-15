@@ -26,7 +26,7 @@ from redis.retry import Retry
 from apps.auth import Role, authenticate, credential_role
 from apps.security_inventory import MAX_REPORT_BYTES, allowed_subnet, parse_report
 
-from packages.station_stream import KEY_PREFIX, STATIONS
+from packages.station_events import KEY_PREFIX, STATIONS
 
 app = FastAPI(title="EV Edge Fog Lab")
 DATABASE_UNAVAILABLE = "Database unavailable"

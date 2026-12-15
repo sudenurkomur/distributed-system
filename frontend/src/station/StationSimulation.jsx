@@ -80,7 +80,26 @@ export function StationSimulation({ appliedPower }) {
           ? <p>Veriler Kafka üzerinden beslenen ortak istasyon simülasyonundan geliyor.</p>
           : <p>Araç hareketleri ve ziyaret sayaçları bu simülasyon oturumuna aittir. PLC gücü canlı telemetriden gelir.</p>}
       </div>
-      {stream.enabled ? <div className="simulation-controls">
+      {renderControls({ stream, pending, station, setSelectedId, speed, setPlayback })}
+    </header>
+    {renderStats({ pending, ingress, egress, station, docked, stream, power })}
+    <figure className="station-figure">
+      <div className="station-scene" ref={host} role="img" aria-label="Giriş yolu, üç şarj noktası ve çıkış yolu olan 3B istasyon" />
+      {error && <p className="station-scene-error" role="status">{error} Sayaçlar ve araç durumları güncellenmeye devam eder.</p>}
+      <figcaption><span>← Giriş yolu</span><span>Şarj noktaları 01–03</span><span>Çıkış yolu →</span></figcaption>
+    </figure>
+    <ul className="simulation-vehicles" aria-label="Simüle araç durumları">
+      {visits.map(({ bay, stage, vehicle_id }) => <li key={bay} className={'simulation-vehicle vehicle-' + bay}>
+        <span className="vehicle-marker" aria-hidden="true" />
+        <div><strong>{vehicle_id ?? `EV-0${bay + 1}`}</strong><span>{labels[stage]}</span></div>
+      </li>)}
+    </ul>
+  </section>;
+}
+
+
+function renderControls({ stream, pending, station, setSelectedId, speed, setPlayback }) {
+  return stream.enabled ? <div className="simulation-controls">
         <label htmlFor="live-station">İstasyon</label>
         <select id="live-station" value={station?.station_id ?? ''} disabled={pending}
                 onChange={event => setSelectedId(event.target.value)}>
@@ -96,25 +115,15 @@ export function StationSimulation({ appliedPower }) {
           <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option>
         </select>
         <button type="button" onClick={() => setPlayback(speed, true)}>Sıfırla</button>
-      </div>}
-    </header>
-    <dl className="simulation-stats">
+      </div>;
+}
+
+function renderStats({ pending, ingress, egress, station, docked, stream, power }) {
+  return <dl className="simulation-stats">
       <div><dt>Giren araç</dt><dd>{pending ? '—' : ingress}</dd></div>
       <div><dt>Çıkan araç</dt><dd>{pending ? '—' : egress}</dd></div>
       <div><dt>İstasyon içinde</dt><dd>{pending ? '—' : ingress - egress}</dd></div>
       <div><dt>Şarj noktasında</dt><dd>{pending ? '—' : station?.charging ?? docked}<small> / {station?.capacity ?? 3}</small></dd></div>
       <div><dt>{stream.enabled ? 'Simüle şarj gücü' : 'Canlı PLC gücü'}</dt><dd>{power == null ? '—' : number.format(power)}<small> kW</small></dd></div>
-    </dl>
-    <figure className="station-figure">
-      <div className="station-scene" ref={host} role="img" aria-label="Giriş yolu, üç şarj noktası ve çıkış yolu olan 3B istasyon" />
-      {error && <p className="station-scene-error" role="status">{error} Sayaçlar ve araç durumları güncellenmeye devam eder.</p>}
-      <figcaption><span>← Giriş yolu</span><span>Şarj noktaları 01–03</span><span>Çıkış yolu →</span></figcaption>
-    </figure>
-    <ul className="simulation-vehicles" aria-label="Simüle araç durumları">
-      {visits.map(({ bay, stage, vehicle_id }) => <li key={bay} className={'simulation-vehicle vehicle-' + bay}>
-        <span className="vehicle-marker" aria-hidden="true" />
-        <div><strong>{vehicle_id ?? `EV-0${bay + 1}`}</strong><span>{labels[stage]}</span></div>
-      </li>)}
-    </ul>
-  </section>;
+    </dl>;
 }
